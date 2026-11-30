@@ -6953,13 +6953,17 @@ def api_resync_curriculum_materials():
 # Slide decks hosted elsewhere (Gamma etc.), shown in the lesson viewer as an
 # iframe. They live in code, not on the uploads volume, so a lost upload can't
 # blank the lesson.
+# 'slides': image renders of the deck (bundled_materials/learn/<prefix>NN.jpg,
+# titles in slide_captions/<captions>); 'range' = first..last slide number for
+# that session. The lesson shows these first, since they always load; learners
+# can switch to the Gamma version (the whole course deck).
+# Vibe Coding uses the "Work Smarter with AI" deck: intro + Class 1, then one
+# class per session.
 EMBED_CURRICULUM = [
-    # 'slides': image renders of the same deck (bundled_materials/learn/<prefix>NN.jpg,
-    # titles in slide_captions/<prefix minus dash>.json). The lesson shows these
-    # first, since they always load; learners can switch to the Gamma version.
-    {'include': ['vibe coding'], 'session': 1, 'title': 'SESSION 1 - VIBE CODING',
+    {'include': ['vibe coding'], 'session': n, 'title': f'SESSION {n} - VIBE CODING',
      'url': 'https://gamma.app/embed/ey9xbn8sgb5hp43',
-     'slides': {'prefix': 'wsai-s1-', 'captions': 'wsai-s1.json'}},
+     'slides': {'prefix': 'wsai-', 'captions': 'wsai.json', 'range': rng}}
+    for n, rng in ((1, (1, 20)), (2, (21, 42)), (3, (43, 53)), (4, (54, 68)))
 ]
 
 
@@ -6980,6 +6984,8 @@ def _sync_embed_slides(material, slides_spec):
         captions = []
     want = [(f'/uploads/materials/learn/{f}', captions[i] if i < len(captions) else '')
             for i, f in enumerate(files)]
+    lo, hi = slides_spec.get('range', (1, len(want)))
+    want = want[lo - 1:hi]
     have = [(s.image_url, s.caption or '') for s in material.slides]
     if have == want:
         return
@@ -7005,7 +7011,9 @@ def seed_embed_curriculum_materials():
                         LastLesson.query.filter_by(material_id=m.id).delete()
                         Quiz.query.filter_by(gates_material_id=m.id).update({'gates_material_id': None})
                         db.session.delete(m)
-                mat = Material.query.filter_by(course_id=course.id, filename=spec['url']).first()
+                # One deck can back several sessions, so match on the session too.
+                mat = Material.query.filter_by(course_id=course.id, session=spec['session'],
+                                               filename=spec['url']).first()
                 if not mat:
                     mat = Material(
                         course_id=course.id, session=spec['session'], title=spec['title'],
