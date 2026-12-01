@@ -56,6 +56,15 @@ ML_SESSIONS = [
 ]
 
 
+# AI for Workplace and Productivity: one 4-hour deck (3 modules) in two
+# languages, both under General (session 0) so learners see them from day one
+# and pick their language.
+AI_WORKPLACE_DECKS = [
+    (0, 'AI at Work · Practical AI Skills (English)', 'aiw-en.html'),
+    (0, 'AI 职场实战 · 实用 AI 技能（中文）', 'aiw-zh.html'),
+]
+
+
 def _offset(sessions, by):
     return [(n + by, title, filename) for n, title, filename in sessions]
 
@@ -66,6 +75,11 @@ CURRICULUM = [
         'exclude': [],
         'sessions': PYTHON_SESSIONS,
         'extras': PYTHON_SESSION_EXTRAS,
+    },
+    {
+        'include': ['workplace'],
+        'exclude': [],
+        'sessions': AI_WORKPLACE_DECKS,
     },
     {
         'include': ['python intermediate'],
