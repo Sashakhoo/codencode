@@ -1,10 +1,18 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
+
+# Timestamps are stored in UTC (datetime.utcnow). Convert to Malaysia time
+# (UTC+8, no daylight saving) before formatting them for display.
+MYT_OFFSET = timedelta(hours=8)
+
+
+def to_myt(dt):
+    return dt + MYT_OFFSET if dt else dt
 
 
 class User(UserMixin, db.Model):
@@ -55,8 +63,8 @@ class User(UserMixin, db.Model):
             'id': self.id, 'name': self.name, 'email': self.email,
             'role': self.role, 'initials': self.initials(),
             'phone': self.phone or '', 'ic_number': self.ic_number or '',
-            'created_at': self.created_at.strftime('%b %d, %Y'),
-            'last_login': self.last_login.strftime('%b %d, %Y · %I:%M %p') if self.last_login else None,
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
+            'last_login': to_myt(self.last_login).strftime('%b %d, %Y · %I:%M %p') if self.last_login else None,
             'language_pref': self.language_pref or 'en',
             'bill_company_name': self.bill_company_name or '',
             'bill_business_reg_number': self.bill_business_reg_number or '',
@@ -163,7 +171,7 @@ class Cohort(db.Model):
             'teacher_id': self.teacher_id,
             'teacher_name': self.teacher.name if self.teacher else '',
             'teacher_title': self.teacher.title if self.teacher else '',
-            'created_at': self.created_at.strftime('%b %d, %Y'),
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
             'enrollment_count': len(self.enrollments)
         }
 
@@ -203,8 +211,8 @@ class Enrollment(db.Model):
             'student_email': self.student.email if self.student else '',
             'course_id': self.course_id,
             'course_title': self.course.title,
-            'enrolled_at': self.enrolled_at.strftime('%b %d, %Y') if self.enrolled_at else None,
-            'enrolled_at_iso': self.enrolled_at.strftime('%Y-%m-%d') if self.enrolled_at else '',
+            'enrolled_at': to_myt(self.enrolled_at).strftime('%b %d, %Y') if self.enrolled_at else None,
+            'enrolled_at_iso': to_myt(self.enrolled_at).strftime('%Y-%m-%d') if self.enrolled_at else '',
             'payment_status': self.payment_status or 'pending',
             'payment_remarks': self.payment_remarks or '',
             'receipt_file': self.receipt_file or '',
@@ -219,7 +227,7 @@ class Enrollment(db.Model):
             'payment_discount_amount': self.payment_discount_amount,
             'payment_discount_reason': self.payment_discount_reason or '',
             'payment_method': self.payment_method or '',
-            'paid_at': self.paid_at.strftime('%b %d, %Y') if self.paid_at else None,
+            'paid_at': to_myt(self.paid_at).strftime('%b %d, %Y') if self.paid_at else None,
             'week_override': self.week_override,
         }
 
@@ -253,7 +261,7 @@ class Recording(db.Model):
             'filename': self.filename, 'recording_url': self.recording_url,
             'source_type': self.source_type or ('link' if self.recording_url else 'upload'),
             'duration': self.duration,
-            'uploaded_at': self.uploaded_at.strftime('%b %d, %Y'),
+            'uploaded_at': to_myt(self.uploaded_at).strftime('%b %d, %Y'),
             'watched': watched
         }
 
@@ -310,7 +318,7 @@ class Material(db.Model):
             'id': self.id, 'session': self.session, 'title': self.title,
             'description': self.description, 'filename': self.filename,
             'file_type': self.file_type, 'file_size': self.file_size,
-            'uploaded_at': self.uploaded_at.strftime('%b %d, %Y'),
+            'uploaded_at': to_myt(self.uploaded_at).strftime('%b %d, %Y'),
             'is_published': self.is_published if self.is_published is not None else True,
             'publish_at': self.publish_at.strftime('%Y-%m-%dT%H:%M') if self.publish_at else None,
             'order_index': self.order_index or 0,
@@ -393,11 +401,11 @@ class Submission(db.Model):
             'student_name': self.student.name,
             'filename': self.filename,
             'notes': self.notes,
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p'),
-            'submitted_at_iso': self.submitted_at.isoformat() if self.submitted_at else None,
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at_iso': self.submitted_at.isoformat() + 'Z' if self.submitted_at else None,
             'score': self.score,
             'feedback': self.feedback,
-            'graded_at': self.graded_at.strftime('%b %d, %Y') if self.graded_at else None,
+            'graded_at': to_myt(self.graded_at).strftime('%b %d, %Y') if self.graded_at else None,
             'status': self.status(),
             'max_points': self.assignment.max_points
         }
@@ -426,7 +434,7 @@ class Attendance(db.Model):
             'session': self.session,
             'status': self.status,
             'notes': self.notes or '',
-            'recorded_at': self.recorded_at.strftime('%b %d, %Y')
+            'recorded_at': to_myt(self.recorded_at).strftime('%b %d, %Y')
         }
 
 
@@ -487,7 +495,7 @@ class Session(db.Model):
             'recording_url': self.recording_url or '',
             'has_recording': bool(self.recording_url),
             'created_by': self.created_by,
-            'created_at': self.created_at.strftime('%b %d, %Y'),
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
             'participant_ids': [p.student_id for p in self.participants],
         }
 
@@ -520,8 +528,8 @@ class Notification(db.Model):
             'user_id': self.user_id,
             'message': self.message,
             'link': self.link or '',
-            'read_at': self.read_at.strftime('%b %d, %Y · %I:%M %p') if self.read_at else None,
-            'created_at': self.created_at.strftime('%b %d, %Y · %I:%M %p'),
+            'read_at': to_myt(self.read_at).strftime('%b %d, %Y · %I:%M %p') if self.read_at else None,
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y · %I:%M %p'),
         }
 
 
@@ -554,8 +562,8 @@ class Announcement(db.Model):
             'content': self.content,
             'created_by': self.created_by,
             'creator_name': self.creator.name if self.creator else 'System',
-            'created_at': self.created_at.strftime('%b %d, %Y'),
-            'created_at_iso': self.created_at.isoformat() if self.created_at else None,
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
+            'created_at_iso': self.created_at.isoformat() + 'Z' if self.created_at else None,
             'ago': ago,
         }
 
@@ -577,7 +585,7 @@ class LoginLog(db.Model):
             'id': self.id,
             'user_id': self.user_id,
             'user_name': self.user.name if self.user else '',
-            'login_at': self.login_at.strftime('%b %d, %Y · %I:%M %p'),
+            'login_at': to_myt(self.login_at).strftime('%b %d, %Y · %I:%M %p'),
             'ip_address': self.ip_address or ''
         }
 
@@ -620,7 +628,7 @@ class Certificate(db.Model):
             'student_email': self.student.email if self.student else '',
             'course_id': self.course_id,
             'course_title': self.course.title if self.course else '',
-            'issued_at': self.issued_at.strftime('%b %d, %Y'),
+            'issued_at': to_myt(self.issued_at).strftime('%b %d, %Y'),
             'certificate_date': self.display_date.isoformat(),
             'certificate_date_label': self.display_date.strftime('%d %b %Y'),
             'is_released': self.is_released,
@@ -738,8 +746,8 @@ class QuizAttempt(db.Model):
             'student_id': self.student_id,
             'score': self.score,
             'passed': self.passed,
-            'started_at': self.started_at.strftime('%b %d, %Y · %I:%M %p'),
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p') if self.submitted_at else None
+            'started_at': to_myt(self.started_at).strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p') if self.submitted_at else None
         }
 
 
@@ -807,7 +815,7 @@ class DiscussionPost(db.Model):
             'body': self.body,
             'is_resolved': self.is_resolved,
             'is_pinned': self.is_pinned,
-            'created_at': self.created_at.strftime('%b %d, %Y'),
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
             'time_ago': self.time_ago(),
             'reply_count': len(self.replies),
             'upvote_count': len(self.upvotes),
@@ -843,7 +851,7 @@ class DiscussionReply(db.Model):
             'author_initials': self.author.initials() if self.author else '',
             'body': self.body,
             'is_instructor': self.is_instructor,
-            'created_at': self.created_at.strftime('%b %d, %Y'),
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
             'time_ago': self.time_ago()
         }
 
@@ -912,7 +920,7 @@ class Registration(db.Model):
             'user_id': self.user_id,
             'finance_invoice_number': self.finance_invoice_number or '',
             'finance_note': self.finance_note or '',
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p'),
         }
 
 
@@ -933,7 +941,7 @@ class CourseFeedback(db.Model):
             'course': self.course,
             'rating': self.rating,
             'comments': self.comments or '',
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p'),
         }
 
 
@@ -994,7 +1002,7 @@ class CorporateEnquiry(db.Model):
             'location': self.location or '',
             'requirements': self.requirements or '',
             'status': self.status or 'new',
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p'),
         }
 
 
@@ -1022,7 +1030,7 @@ class LastLesson(db.Model):
             'material_id': self.material_id,
             'material_title': self.material.title if self.material else '',
             'material_filename': self.material.filename if self.material else '',
-            'updated_at': self.updated_at.strftime('%b %d, %Y · %I:%M %p') if self.updated_at else ''
+            'updated_at': to_myt(self.updated_at).strftime('%b %d, %Y · %I:%M %p') if self.updated_at else ''
         }
 
 
@@ -1051,7 +1059,7 @@ class Workshop(db.Model):
             'duration_hours': self.duration_hours,
             'price_per_pax': self.price_per_pax,
             'run_count': len(self.runs),
-            'created_at': self.created_at.strftime('%b %d, %Y'),
+            'created_at': to_myt(self.created_at).strftime('%b %d, %Y'),
         }
 
 
@@ -1142,9 +1150,9 @@ class WorkshopAttendee(db.Model):
             'payment_status': self.payment_status or 'pending',
             'payment_amount': self.payment_amount,
             'payment_method': self.payment_method or '',
-            'paid_at': self.paid_at.strftime('%b %d, %Y') if self.paid_at else None,
+            'paid_at': to_myt(self.paid_at).strftime('%b %d, %Y') if self.paid_at else None,
             'document_number': self.document_number,
-            'registered_at': self.registered_at.strftime('%b %d, %Y'),
+            'registered_at': to_myt(self.registered_at).strftime('%b %d, %Y'),
         }
 
 
@@ -1172,7 +1180,7 @@ class WorkshopFeedback(db.Model):
             'event_rating': self.event_rating,
             'teacher_rating': self.teacher_rating,
             'comment': self.comment or '',
-            'submitted_at': self.submitted_at.strftime('%b %d, %Y · %I:%M %p'),
+            'submitted_at': to_myt(self.submitted_at).strftime('%b %d, %Y · %I:%M %p'),
         }
 
 
@@ -1238,6 +1246,6 @@ class MaterialProgress(db.Model):
             'material_id': self.material_id,
             'percent': self.percent or 0,
             'completed': self.completed_at is not None,
-            'completed_at': self.completed_at.strftime('%b %d, %Y') if self.completed_at else None,
-            'last_viewed_at': self.last_viewed_at.strftime('%b %d, %Y · %I:%M %p') if self.last_viewed_at else None,
+            'completed_at': to_myt(self.completed_at).strftime('%b %d, %Y') if self.completed_at else None,
+            'last_viewed_at': to_myt(self.last_viewed_at).strftime('%b %d, %Y · %I:%M %p') if self.last_viewed_at else None,
         }

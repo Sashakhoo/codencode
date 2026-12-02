@@ -42,7 +42,7 @@ from werkzeug.utils import secure_filename
 
 import io
 import csv
-from models import (db, User, Course, Enrollment, Recording,
+from models import (db, to_myt, User, Course, Enrollment, Recording,
                     WatchLog, Material, Assignment, Submission, Attendance,
                     TimetableSession, Session, SessionParticipant,
                     Notification, Announcement,
@@ -1943,19 +1943,19 @@ def api_dashboard(cid):
         for r in recent_recordings:
             activity.append({'type': 'cyan', 'kind': 'video', 'title': r.title,
                              'date': r.uploaded_at.isoformat() if r.uploaded_at else None,
-                             'time': r.uploaded_at.strftime('%b %d, %Y') if r.uploaded_at else ''})
+                             'time': to_myt(r.uploaded_at).strftime('%b %d, %Y') if r.uploaded_at else ''})
         recent_materials = (Material.query.filter_by(course_id=cid)
             .order_by(Material.uploaded_at.desc()).limit(2).all())
         for m in recent_materials:
             activity.append({'type': 'purple', 'kind': 'material', 'title': m.title,
                              'date': m.uploaded_at.isoformat() if m.uploaded_at else None,
-                             'time': m.uploaded_at.strftime('%b %d, %Y') if m.uploaded_at else ''})
+                             'time': to_myt(m.uploaded_at).strftime('%b %d, %Y') if m.uploaded_at else ''})
         for s in sorted(graded, key=lambda x: x.graded_at or x.submitted_at, reverse=True)[:3]:
             _dt = s.graded_at or s.submitted_at
             activity.append({'type': 'green', 'kind': 'graded', 'title': s.assignment.title,
                              'score': s.score, 'max': s.assignment.max_points,
                              'date': _dt.isoformat() if _dt else None,
-                             'time': _dt.strftime('%b %d, %Y') if _dt else ''})
+                             'time': to_myt(_dt).strftime('%b %d, %Y') if _dt else ''})
         activity.sort(key=lambda x: x['date'] or '', reverse=True)
 
         course = Course.query.get(cid)
@@ -2046,7 +2046,7 @@ def _admin_student_payload(student):
             'payment_status': att.payment_status or 'pending',
             'payment_amount': att.payment_amount,
             'payment_method': att.payment_method or '',
-            'paid_at': att.paid_at.strftime('%b %d, %Y') if att.paid_at else None,
+            'paid_at': to_myt(att.paid_at).strftime('%b %d, %Y') if att.paid_at else None,
             'document_number': att.document_number,
         })
     return d
