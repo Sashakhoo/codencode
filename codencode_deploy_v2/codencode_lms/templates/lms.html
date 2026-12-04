@@ -3277,14 +3277,12 @@ async function loadStudentDashboard() {
   const watchPct  = d.total_recordings ? Math.round(d.videos_watched / d.total_recordings * 100) : 0;
   const asgnPct   = d.total_assignments ? Math.round(d.assignments_submitted / d.total_assignments * 100) : 0;
 
-  // Update subtitle with real week/programme data
+  // Update subtitle with the session count only (cohort name is not shown to students)
   const subEl = document.getElementById('dashboard-week-sub');
   if (subEl) {
-    const prog = d.programme || '';
-    const wk   = d.current_week || 1;
-    const tot  = d.weeks || 1;
-    subEl.textContent = prog ? T('hdr.dashboard.subProg', { prog, wk, tot })
-                             : T('hdr.dashboard.sub', { wk, tot });
+    const wk  = d.current_week || 1;
+    const tot = d.weeks || 1;
+    subEl.textContent = T('hdr.dashboard.sub', { wk, tot });
   }
 
   // Stats row
@@ -7358,8 +7356,7 @@ function renderOutline(o){
   }).join('');
 
   stage.innerHTML = `
-    <div class="lrn-eyebrow">${esc(c.programme || c.title)}</div>
-    <div class="lrn-h1" style="margin-top:6px">${esc(c.title)}</div>
+    <div class="lrn-h1">${esc(c.title)}</div>
     <p style="color:var(--lrn-text-2);font-size:14px;margin:0 0 26px;max-width:640px">${esc(c.tagline||'')}</p>
     ${sessHtml || `<div class="lrn-empty">${T('lrn.noLessons')}</div>`}`;
 }
@@ -7406,7 +7403,7 @@ async function renderLesson(mid){
         ${d.file_type === 'embed' && slides.length ? `<button id="lrn-embed-toggle" onclick="learnToggleEmbed()"></button>` : ''}
         ${STATE.user && STATE.user.role !== 'student' && (slides.length || d.file_type === 'embed') ? `<button onclick="window.open('/present/${mid}','_blank','noopener')" title="Open the presenter view in a new tab"><i class="fas fa-desktop"></i> Present</button>` : ''}
         <button onclick="learnFullscreen()" title="Full screen (Esc to exit)"><i class="fas fa-expand"></i> Full screen</button></div>
-      <div class="lrn-eyebrow">${esc(d.course.programme||d.course.title)} · ${d.session===0?T('lrn.scopeGeneral'):T('lrn.scopeSession',{n:d.session})} · ${T('lrn.crumbLesson')}</div>
+      <div class="lrn-eyebrow">${esc(d.course.title)} · ${d.session===0?T('lrn.scopeGeneral'):T('lrn.scopeSession',{n:d.session})} · ${T('lrn.crumbLesson')}</div>
       <div class="lrn-h1">${esc(d.title)}</div>
       <div class="lrn-meta">
         <span><i class="fas fa-clock"></i>${slides.length ? T('lrn.slidesN',{n:slides.length}) : esc(d.duration_label||T('lrn.selfPaced'))}</span>
