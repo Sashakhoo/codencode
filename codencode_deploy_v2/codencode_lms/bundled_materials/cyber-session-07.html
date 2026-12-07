@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Session 07 — FYP: Python Encryption Program | Cybersecurity Fundamentals | codencode Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2a3440;
+  --mint:#00dcb4; --mint-d:#00a888; --text:#e8eef0; --muted:#8b98a5;
+  --coral:#ff6f91; --amber:#f0b429; --blue:#58a6ff;
+  --sans:'Space Grotesk','Inter',system-ui,sans-serif;
+  --body:'Inter',system-ui,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--body);height:100vh;overflow:hidden;user-select:none}
+
+/* ---------- chrome ---------- */
+#topbar{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;
+  gap:16px;padding:0 24px;background:rgba(13,17,23,.92);border-bottom:1px solid var(--line);z-index:50;backdrop-filter:blur(8px)}
+.wordmark{height:21px;width:auto;display:block;flex-shrink:0}
+#sesslabel{font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.04em}
+#titlebar{flex:1;text-align:center;font-size:13px;color:var(--muted);font-family:var(--mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#counter{font-family:var(--mono);font-size:12px;color:var(--mint)}
+.btn{background:rgba(0,220,180,.10);border:1px solid rgba(0,220,180,.32);color:var(--mint);
+  font-family:var(--mono);font-size:11px;padding:6px 12px;border-radius:6px;cursor:pointer}
+.btn:hover{background:rgba(0,220,180,.20)}
+#progress{position:fixed;top:52px;left:0;height:2px;background:var(--mint);z-index:51;transition:width .3s ease}
+#nav{position:fixed;bottom:0;left:0;right:0;height:56px;display:flex;align-items:center;justify-content:center;
+  gap:20px;z-index:50}
+.navbtn{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-family:var(--mono);
+  font-size:12px;padding:8px 16px;border-radius:8px;cursor:pointer}
+.navbtn:hover{border-color:var(--mint);color:var(--mint)}
+#dots{display:flex;gap:6px;flex-wrap:wrap;max-width:50vw;justify-content:center}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--line);cursor:pointer;transition:.2s}
+.dot.on{background:var(--mint);transform:scale(1.35)}
+
+/* ---------- slides ---------- */
+#deck{position:absolute;top:54px;bottom:56px;left:0;right:0}
+.slide{position:absolute;inset:0;padding:40px 60px;display:none;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+.slide.active{display:flex;animation:slideIn .4s ease both;background:var(--bg);z-index:1}
+@keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+.tag{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--mint);margin-bottom:12px}
+h1.sh{font-family:var(--sans);font-size:clamp(26px,3.2vw,40px);font-weight:700;line-height:1.12;margin-bottom:8px}
+h1.sh::after{content:'';display:block;width:56px;height:4px;background:var(--mint);border-radius:2px;margin-top:14px}
+.sub{color:var(--muted);font-size:16px;margin-top:14px;max-width:70ch;line-height:1.6}
+.body{flex:1;display:flex;gap:32px;align-items:center;margin-top:24px;min-height:0}
+.col{flex:1;min-width:0}
+
+/* title slide */
+.title-slide{align-items:center;justify-content:center;text-align:center}
+.title-slide .badge{font-family:var(--mono);font-size:12px;color:var(--mint);border:1px solid rgba(0,220,180,.34);
+  background:rgba(0,220,180,.08);padding:7px 18px;border-radius:20px;margin-bottom:26px}
+.title-slide h1{font-family:var(--sans);font-size:clamp(40px,6vw,72px);font-weight:700;line-height:1.05}
+.title-slide h1 em{font-style:normal;color:var(--mint)}
+.title-slide p{color:var(--muted);font-size:18px;margin-top:20px;max-width:60ch}
+.title-slide .foot{margin-top:38px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+
+/* section divider */
+.divider{align-items:flex-start;justify-content:center}
+.divider .num{font-family:var(--sans);font-size:120px;font-weight:700;color:rgba(0,220,180,.16);line-height:1}
+.divider h1{font-family:var(--sans);font-size:clamp(34px,4.6vw,56px);font-weight:700;margin-top:-18px}
+.divider .items{margin-top:26px;display:flex;flex-direction:column;gap:12px}
+.divider .items div{font-size:17px;color:var(--muted)}
+.divider .items b{color:var(--mint);font-family:var(--mono);font-size:15px;margin-right:12px}
+
+/* cards / lists */
+.cards{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card.accent{border-color:rgba(0,220,180,.45);background:var(--panel2)}
+.card h3{font-family:var(--sans);font-size:17px;font-weight:600;margin-bottom:6px}
+.card h3 .k{color:var(--mint);font-family:var(--mono);font-size:14px;margin-right:8px}
+.card p{color:var(--muted);font-size:14.5px;line-height:1.55}
+.grid2{grid-template-columns:1fr 1fr}
+.grid3{grid-template-columns:repeat(3,1fr)}
+
+table.cps{width:100%;border-collapse:collapse;font-size:15px}
+table.cps th{text-align:left;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--mint);padding:10px 14px;border-bottom:1px solid var(--line)}
+table.cps td{padding:14px;border-bottom:1px solid var(--line);color:var(--text);line-height:1.5;vertical-align:top}
+table.cps td:first-child{color:var(--mint);font-family:var(--mono);font-size:13px;width:150px;white-space:nowrap}
+
+pre.code{background:#0a0e13;border:1px solid var(--line);border-radius:10px;padding:18px 20px;
+  font-family:var(--mono);font-size:14.5px;line-height:1.75;overflow:auto;color:var(--text)}
+pre.code .c{color:var(--muted)}
+pre.code .s{color:var(--mint)}
+pre.code .n{color:var(--blue)}
+pre.code .e{color:var(--coral)}
+.code-head{font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--panel2);
+  border:1px solid var(--line);border-bottom:none;border-radius:10px 10px 0 0;padding:8px 14px}
+.code-head + pre.code{border-radius:0 0 10px 10px}
+
+.pill{display:inline-block;font-family:var(--mono);font-size:11.5px;padding:5px 12px;border-radius:14px;
+  border:1px solid;margin:0 8px 8px 0}
+.pill.mint{color:var(--mint);border-color:rgba(0,220,180,.4);background:rgba(0,220,180,.08)}
+.pill.coral{color:var(--coral);border-color:rgba(255,111,145,.4);background:rgba(255,111,145,.08)}
+.pill.amber{color:var(--amber);border-color:rgba(240,180,41,.4);background:rgba(240,180,41,.08)}
+.pill.blue{color:var(--blue);border-color:rgba(88,166,255,.4);background:rgba(88,166,255,.08)}
+
+.hands-on{border-left:3px solid var(--mint);background:linear-gradient(90deg,rgba(0,220,180,.07),transparent 60%);
+  padding:18px 24px;border-radius:0 10px 10px 0}
+.hands-on .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--mint);text-transform:uppercase}
+.hands-on h3{font-family:var(--sans);font-size:20px;margin:8px 0 10px}
+.hands-on p{color:var(--muted);font-size:15px;line-height:1.6}
+.steps{margin-top:14px;display:flex;flex-direction:column;gap:9px}
+.steps div{font-size:14.5px;color:var(--text);display:flex;gap:12px;align-items:flex-start}
+.steps b{color:var(--mint);font-family:var(--mono);font-size:13px;flex-shrink:0}
+
+svg.fig{width:100%;height:100%;min-height:300px;flex:1 1 auto;display:block}
+.figwrap{flex:1.8 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;max-height:100%;gap:6px}
+.figwrap > .legend,.figwrap > .controls,.figwrap > .gate,.figwrap > .eq{flex:0 0 auto;width:100%}
+.caption{font-size:13.5px;color:var(--muted);font-style:italic;margin-top:14px;text-align:center}
+
+/* ---------- animation primitives (restart on slide entry) ---------- */
+.fx{opacity:0}
+.slide.active .fx{animation:fadeUp .55s ease forwards}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.slide.active .d1{animation-delay:.15s}.slide.active .d2{animation-delay:.35s}
+.slide.active .d3{animation-delay:.55s}.slide.active .d4{animation-delay:.75s}
+.slide.active .d5{animation-delay:.95s}.slide.active .d6{animation-delay:1.15s}
+.slide.active .d7{animation-delay:1.35s}.slide.active .d8{animation-delay:1.55s}
+.slide.active .d9{animation-delay:1.75s}.slide.active .d10{animation-delay:1.95s}
+
+.draw{stroke-dasharray:var(--len,300);stroke-dashoffset:var(--len,300);opacity:1}
+.slide.active .draw{animation:drawIn .6s ease forwards}
+@keyframes drawIn{to{stroke-dashoffset:0}}
+
+.slide.active .pulse{animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+.slide.active .travel{animation:travel 4.5s linear infinite}
+@keyframes travel{0%{offset-distance:0%}100%{offset-distance:100%}}
+
+.slide.active .grow{transform-origin:bottom;animation:grow .8s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+.slide.active .cycle1{animation:hl 6s ease-in-out infinite}
+.slide.active .cycle2{animation:hl 6s ease-in-out infinite 2s}
+.slide.active .cycle3{animation:hl 6s ease-in-out infinite 4s}
+@keyframes hl{0%,8%{opacity:0}14%,28%{opacity:1}36%,100%{opacity:0}}
+
+.slide.active .typing{animation:typing 1.4s steps(18) forwards;white-space:nowrap;overflow:hidden;
+  display:inline-block;width:0}
+@keyframes typing{to{width:100%}}
+
+/* ---------- copiable code ---------- */
+pre.code{position:relative;user-select:text}
+.copybtn{position:absolute;top:7px;right:7px;z-index:3;background:rgba(22,27,34,.94);
+  border:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.06em;padding:4px 9px;border-radius:5px;cursor:pointer;opacity:0;transition:.16s}
+pre.code:hover .copybtn{opacity:1}
+.copybtn:hover{border-color:var(--mint);color:var(--mint)}
+.copybtn.done{border-color:var(--mint);color:var(--mint);opacity:1}
+
+
+/* ---------- figure slides: stacked on tall screens, side-by-side when wide ---------- */
+.cb{display:block}
+.figbody{flex:1;display:flex;gap:32px;align-items:center;margin-top:24px;min-height:0}
+.figbody > .figwrap{flex:1.8 1 0}
+.figbody > .figside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.figbody > .figside > *{margin-bottom:0}
+@media (max-aspect-ratio: 29/20){
+  .figbody{flex-direction:column;align-items:stretch;gap:16px}
+  .figbody > .figwrap{flex:0 1 auto;width:100%;max-width:none;justify-content:flex-start}
+  .figbody > .figwrap > svg.fig{height:auto;min-height:0;flex:0 0 auto;max-height:100%}
+  .figbody > .figside{max-width:none !important;flex:0 0 auto;display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:start}
+  .figbody > .figside .controls,.figbody > .figside .legend{justify-content:flex-start}
+}
+
+/* ---------- figure furniture ---------- */
+.legend{display:flex;gap:18px;font-family:var(--mono);font-size:12px;color:var(--muted);
+  margin-top:6px;flex-wrap:wrap;justify-content:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.controls{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;justify-content:center}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
+.btn.ghost:hover{border-color:var(--mint);color:var(--mint)}
+.gate{margin-bottom:12px}
+.gate label{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);
+  font-size:12.5px;margin-bottom:6px;gap:12px}
+input[type=range]{width:100%;height:5px;border-radius:3px;appearance:none;background:var(--line);outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--mint);cursor:pointer;border:2px solid #0d1117}
+.eq{font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:1.9;background:#0a0e13;
+  border:1px solid var(--line);border-radius:9px;padding:11px 13px}
+.eq b{color:var(--text);font-weight:400}
+.def{border-left:3px solid var(--blue);background:linear-gradient(90deg,rgba(88,166,255,.09),transparent 65%);
+  padding:14px 18px;border-radius:0 9px 9px 0;margin-bottom:12px}
+.def .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--blue);text-transform:uppercase}
+.def h4{font-family:var(--sans);font-size:17px;margin:5px 0 6px}
+.def p{color:var(--muted);font-size:14px;line-height:1.6}
+.def p b{color:var(--text);font-weight:600}
+.theory{border-left:3px solid var(--amber);background:linear-gradient(90deg,rgba(240,180,41,.08),transparent 65%);
+  padding:14px 18px;border-radius:0 9px 9px 0;margin-bottom:12px}
+.theory .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--amber);text-transform:uppercase}
+.theory p{color:var(--muted);font-size:14px;line-height:1.6;margin-top:6px}
+.theory p b{color:var(--text);font-weight:600}
+.formula{background:#0a0e13;border:1px solid var(--line);border-radius:10px;padding:16px 20px;
+  font-family:var(--mono);font-size:19px;color:var(--mint);text-align:center;margin:10px 0}
+.formula small{display:block;font-size:12px;color:var(--muted);margin-top:8px}
+table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+table.t th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mint);padding:9px 12px;border-bottom:1px solid var(--line)}
+table.t td{padding:10px 12px;border-bottom:1px solid var(--line);color:var(--muted);line-height:1.5;vertical-align:top}
+table.t td:first-child{color:var(--text);font-family:var(--mono);font-size:12.5px}
+table.cps td:first-child{color:var(--mint);font-family:var(--mono);font-size:13px;width:140px}
+pre.code.sm{font-size:12.3px;line-height:1.6}
+.card.warn{border-color:rgba(255,111,145,.42)}
+.divider .num{font-family:var(--sans);font-size:112px;font-weight:700;color:rgba(0,220,180,.16);line-height:1}
+</style>
+<style>
+.slide.active .grow{transform-box:fill-box}
+</style>
+<style>
+.hs rect{fill:transparent;stroke:transparent;stroke-width:3.5;cursor:pointer;stroke-dasharray:400;stroke-dashoffset:400}
+.hs.on rect{stroke-dashoffset:0;transition:stroke-dashoffset .7s ease}
+.hs[data-i="0"].on rect{stroke:#00dcb4}.hs[data-i="1"].on rect{stroke:#58a6ff}.hs[data-i="2"].on rect{stroke:#f0b429}.hs[data-i="3"].on rect{stroke:#ff6f91}
+.pzc{margin-bottom:10px;transition:border-color .3s,background .3s}
+.pzc.on{background:var(--panel2)}
+.pzc[data-i="0"].on{border-color:#00dcb4}.pzc[data-i="1"].on{border-color:#58a6ff}.pzc[data-i="2"].on{border-color:#f0b429}.pzc[data-i="3"].on{border-color:#ff6f91}
+</style>
+<style>
+#gameOv{position:fixed;inset:0;z-index:9999;background:#0d1117;display:none}
+#gameOv.on{display:block}
+#gameOv iframe{width:100%;height:100%;border:0}
+#gameX{position:fixed;top:10px;right:14px;z-index:10000;display:none;background:rgba(255,111,145,.12);border:1px solid rgba(255,111,145,.5);color:#ff6f91;font-family:'JetBrains Mono',monospace;font-size:12px;padding:8px 14px;border-radius:6px;cursor:pointer}
+#gameOv.on~#gameX{display:block}
+</style>
+<style>
+.playbtn{display:inline-flex;align-items:center;gap:10px;margin-top:18px;background:#ff6f91;color:#0d1117;font-family:var(--sans);font-weight:700;font-size:17px;letter-spacing:.02em;padding:13px 24px;border-radius:10px;box-shadow:0 0 0 0 rgba(255,111,145,.6);animation:playPulse 1.8s ease-out infinite;transition:transform .15s}
+.playbtn.mint{background:#00dcb4;box-shadow:0 0 0 0 rgba(0,220,180,.6);animation-name:playPulseM}
+.playbtn.amber{background:#f0b429;box-shadow:0 0 0 0 rgba(240,180,41,.6);animation-name:playPulseA}
+a[data-game]:hover .playbtn{transform:scale(1.05)}
+@keyframes playPulse{70%{box-shadow:0 0 0 14px rgba(255,111,145,0)}100%{box-shadow:0 0 0 0 rgba(255,111,145,0)}}
+@keyframes playPulseM{70%{box-shadow:0 0 0 14px rgba(0,220,180,0)}100%{box-shadow:0 0 0 0 rgba(0,220,180,0)}}
+@keyframes playPulseA{70%{box-shadow:0 0 0 14px rgba(240,180,41,0)}100%{box-shadow:0 0 0 0 rgba(240,180,41,0)}}
+</style>
+<style>
+section[data-title="Cut a cable — watch what breaks"], section[data-title="Cut a cable — watch what breaks"] #topo, section[data-title="Cut a cable — watch what breaks"] #topo *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2036%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ff6f91%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2227%22%20r%3D%225%22%20fill%3D%22%230d1117%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2231%22%20r%3D%225%22%20fill%3D%22%230d1117%22/%3E%3Cpath%20d%3D%22M12%2023%20L32%203%22/%3E%3Cpath%20d%3D%22M16%2027%20L30%208%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2220.5%22%20cy%3D%2217.5%22%20r%3D%221.8%22%20fill%3D%22%23ff6f91%22/%3E%3C/svg%3E") 30 4, crosshair !important}
+section[data-title="Cut a cable — watch what breaks"] .btn{cursor:pointer !important}
+#topo [data-e]:hover{stroke:rgba(255,111,145,.35)}
+#topo [data-h]:hover{filter:drop-shadow(0 0 6px #ff6f91)}
+</style>
+<style>
+.rv{cursor:pointer;position:relative;transition:border-color .25s,background .25s,transform .15s}
+.rv:hover{border-color:var(--amber);transform:translateY(-2px)}
+.rv .ans{display:none;margin-top:10px;align-items:center;gap:10px;flex-wrap:wrap}
+.rv.shown .ans{display:flex;animation:fadeUp .35s ease both}
+.rv .ans b{font-family:var(--sans);font-size:22px;font-weight:700;padding:2px 12px;border-radius:6px;color:#0d1117}
+.rv .ans span{font-size:13.5px;color:var(--muted)}
+.rv .hint{font-family:var(--mono);font-size:11px;color:var(--amber);margin-top:8px}
+.rv.shown .hint{display:none}
+.rv.shown{background:var(--panel2)}
+.rvbar{display:flex;gap:10px;margin-top:14px;align-items:center}
+</style>
+<style>
+.hsp .hs2{cursor:pointer}
+.hsp .hs2 rect{fill:transparent;stroke:transparent;stroke-width:3;stroke-dasharray:600;stroke-dashoffset:600}
+.hsp .hs2:hover rect{stroke:rgba(240,180,41,.35);stroke-dashoffset:0}
+.hsp .hs2.on rect{stroke:#ff6f91;stroke-dashoffset:0;transition:stroke-dashoffset .7s ease;fill:rgba(255,111,145,.08)}
+.hsc{margin-bottom:8px;padding:12px 16px!important;transition:border-color .3s,background .3s}
+.hsc h3{font-size:15px!important;margin:0!important}.hsc p{font-size:13px!important;margin-top:4px}
+.hsc.on{border-color:#ff6f91;background:var(--panel2)}
+</style><style>
+.figside:has(.pyrun){flex:0 0 560px!important;max-width:560px!important}
+.pyrun{background:#0a0e13;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;width:100%}
+.pyrun .ph{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--panel2);font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.pyrun textarea{background:#0a0e13;color:#e8eef0;border:0;outline:none;resize:vertical;font-family:var(--mono);font-size:15px;line-height:1.55;padding:14px 16px;min-height:120px;tab-size:4;user-select:text}
+.pyrun .run{background:#00dcb4;color:#0d1117;border:0;font-family:var(--mono);font-weight:700;font-size:12px;padding:6px 14px;border-radius:6px;cursor:pointer}
+.pyrun .run:hover{filter:brightness(1.1)}
+.pyrun .reset{background:none;border:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:11px;padding:5px 10px;border-radius:6px;cursor:pointer;margin-right:6px}
+.pyrun pre{margin:0;border-top:1px solid var(--line);padding:12px 16px;font-family:var(--mono);font-size:14px;color:#00dcb4;min-height:46px;white-space:pre-wrap;background:#070a0d}
+.pyrun pre.err{color:#ff6f91}
+.pyrun pre .note{color:var(--muted);font-size:11.5px;display:block;margin-top:6px}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <img class="wordmark" src="data:image/png;base64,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" alt="codencode.my">
+  <div id="sesslabel">CYBER · SESSION 07</div>
+  <div id="titlebar"></div>
+  <div id="counter"></div>
+  <button class="btn" onclick="fs()">FULLSCREEN</button>
+</div>
+<div id="progress"></div>
+
+<div id="deck">
+
+
+<section class="slide title-slide" data-title="Main Title">
+  <div class="badge fx">SESSION 07 OF 07 · FINAL PROJECT (FYP)</div>
+  <h1 class="fx d1">Build your own <em>encryption program</em></h1>
+  <p class="fx d2">Everything comes together: the Caesar cipher from Session 5 and the Python from Session 6 become a working program you keep and use after this course.</p>
+  <div class="foot fx d3">codencode Academy · Trainer: Darren Teoh · 6 weeks + 1 project week</div>
+</section>
+
+<section class="slide" data-title="Session Plan">
+  <div class="tag fx">Session Plan</div>
+  <h1 class="sh fx d1">What we're doing today</h1>
+  <div class="body"><div class="col cards grid3">
+    <div class="card accent fx d2"><h3><span class="k">M1</span>Plan the Program</h3><p>The brief, the letter maths, and a flowchart before any code.</p><div style="margin-top:12px"><span class="pill mint">25 min</span></div></div>
+    <div class="card accent fx d3"><h3><span class="k">M2</span>Build It, Step by Step</h3><p>Shift one letter → a whole message → the full menu program.</p><div style="margin-top:12px"><span class="pill mint">50 min</span></div></div>
+    <div class="card accent fx d4"><h3><span class="k">M3</span>Test, Level Up, Present</h3><p>Test cases, extension challenges, and your demo.</p><div style="margin-top:12px"><span class="pill mint">45 min</span></div></div>
+  </div></div>
+  <div class="cards grid3 fx d5" style="margin-top:4px">
+    <div class="card"><p><b style="color:var(--text)">Deliverable</b> — <span style="font-family:var(--mono);color:var(--mint)">cipher.py</span> that encrypts and decrypts</p></div>
+    <div class="card"><p><b style="color:var(--text)">Homework check</b> — your Letter Looper from Session 6</p></div>
+    <div class="card"><p><b style="color:var(--text)">Bring</b> — laptop with Thonny; this is a build day</p></div>
+  </div>
+</section>
+
+<section class="slide" data-title="Revised Last Week">
+  <div class="tag fx">Revised Last Week · 10 minutes</div>
+  <h1 class="sh fx d1">Quick-fire: Session 6 in six questions</h1>
+  <p class="sub fx d2">Click each card to check the answer.</p>
+  <div class="body"><div class="col fx d3"><div class="cards grid3 rvgrid"><div class="card rv" data-col="#f0b429"><h3><span class="k">01</span>print("3" + "3")</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">33</b><span>Text joins; numbers add.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">02</span>Which stores a value: = or == ?</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">=</b><span>== compares.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">03</span>Repeat for every letter in a word</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">for loop</b><span>for letter in word:</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">04</span>Repeat until the password is right</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">while loop</b><span>Until a condition changes.</span></div></div><div class="card rv" data-col="#58a6ff"><h3><span class="k">05</span>input() always gives back…</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">Text (str)</b><span>Use int() for numbers.</span></div></div><div class="card rv" data-col="#ff6f91"><h3><span class="k">06</span>Forgot to indent under if:</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#ff6f91">IndentationError</b><span>4 spaces inside blocks.</span></div></div></div><div class="rvbar"><button class="btn rvall">REVEAL ALL</button><button class="btn ghost rvreset">RESET</button><span class="rvcount" style="font-family:var(--mono);font-size:12px;color:var(--mint)"></span></div></div></div>
+</section>
+
+<section class="slide" data-title="Learning Outcomes">
+  <div class="tag fx">Learning Outcomes</div>
+  <h1 class="sh fx d1">By the end of today you will be able to…</h1>
+  <div class="body"><div class="col fx d2">
+    <table class="cps">
+      <tr><th>Component</th><th>Statement</th></tr>
+      <tr><td>Condition</td><td>Given Python 3, Thonny and the Caesar cipher rules,</td></tr>
+      <tr><td>Performance</td><td>you will plan, build, test and present a Python program that encrypts and decrypts messages with a key chosen by the user,</td></tr>
+      <tr><td>Standard</td><td>so that your program passes all 6 test cases, keeps spaces and punctuation unchanged, and scores at least 12 / 20 on the project rubric.</td></tr>
+    </table>
+    <div style="margin-top:22px"><span class="pill mint">LO1 · Plan</span><span class="pill mint">LO2 · Build</span><span class="pill mint">LO3 · Test &amp; present</span></div>
+  </div></div>
+</section>
+
+<section class="slide" data-title="Content Mapping">
+  <div class="tag fx">Content Mapping</div>
+  <h1 class="sh fx d1">How today maps to your outcomes</h1>
+  <div class="body"><div class="col fx d2">
+    <table class="cps">
+      <tr><th>Module</th><th>Topics</th><th style="width:120px">Outcome</th><th style="width:170px">Assessed by</th></tr>
+      <tr><td>Module 1</td><td>1.1 The brief · 1.2 Letter maths: ord, chr, % · 1.3 Flowchart</td><td style="color:var(--mint);font-family:var(--mono);font-size:13px">LO1</td><td style="color:var(--muted);font-size:13.5px">Pseudocode on paper</td></tr>
+      <tr><td>Module 2</td><td>2.1 Shift one letter · 2.2 Encrypt a message · 2.3 The full menu program</td><td style="color:var(--mint);font-family:var(--mono);font-size:13px">LO2</td><td style="color:var(--muted);font-size:13.5px">cipher.py checkpoints</td></tr>
+      <tr><td>Module 3</td><td>3.1 Testing · 3.2 Level-up challenges · 3.3 Live demo</td><td style="color:var(--mint);font-family:var(--mono);font-size:13px">LO3</td><td style="color:var(--muted);font-size:13.5px">Test table + rubric</td></tr>
+    </table>
+    <div class="cards grid3 fx d3" style="margin-top:22px">
+      <div class="card"><p><b style="color:var(--mint);font-family:var(--mono)">S05</b> — the cipher rules</p></div>
+      <div class="card"><p><b style="color:var(--mint);font-family:var(--mono)">S06</b> — variables, if/else, loops</p></div>
+      <div class="card accent"><p><b style="color:var(--mint);font-family:var(--mono)">S07</b> — your program (today)</p></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="slide divider" data-title="Module 1">
+  <div class="num fx">01</div>
+  <h1 class="fx d1">Plan the Program</h1>
+  <div class="items">
+    <div class="fx d2"><b>1.1</b>The project brief</div>
+    <div class="fx d3"><b>1.2</b>Letter maths: ord(), chr() and %</div>
+    <div class="fx d4"><b>1.3</b>The program flowchart</div>
+    <div class="fx d5" style="margin-top:10px"><b style="color:var(--amber)">↓</b><span style="color:var(--amber)">Hands-on: Pseudocode on paper</span></div>
+  </div>
+</section>
+
+<section class="slide" data-title="1.1 The project brief">
+  <div class="tag fx">1.1 · FYP Brief</div>
+  <h1 class="sh fx d1">Mission: build the Secret Agent Cipher</h1>
+  <div class="body">
+    <div class="col fx d2"><div class="hands-on">
+      <div class="lbl">Your program must…</div>
+      <div class="steps">
+        <div><b>01</b><span>Show a menu: <b>E</b>ncrypt, <b>D</b>ecrypt or <b>Q</b>uit.</span></div>
+        <div><b>02</b><span>Ask for a message and a key (1–25).</span></div>
+        <div><b>03</b><span>Encrypt by shifting letters forward; decrypt by shifting back.</span></div>
+        <div><b>04</b><span>Keep upper and lower case; leave spaces, numbers and ! unchanged.</span></div>
+        <div><b>05</b><span>Wrap round: X + 3 = A.</span></div>
+        <div><b>06</b><span>Keep running until the user chooses Quit.</span></div>
+      </div>
+    </div></div>
+    <div class="col fx d3">
+      <div class="cb"><div class="code-head">target · what it should look like</div><pre class="code">=== codencode Secret Agent Cipher ===
+(E)ncrypt, (D)ecrypt or (Q)uit? <span class="s">E</span>
+Message: <span class="s">Meet at the kopitiam!</span>
+Key (1-25): <span class="s">3</span>
+🔒 <span class="n">Phhw dw wkh nrslwldp!</span>
+(E)ncrypt, (D)ecrypt or (Q)uit? <span class="s">Q</span>
+Mission over. Goodbye, agent!</pre></div>
+      <div style="margin-top:12px"><span class="pill mint">Save as cipher.py</span><span class="pill amber">You keep it after the course</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="1.2 Letter maths">
+  <div class="tag fx">1.2</div>
+  <h1 class="sh fx d1">Letters → numbers → shift → letters</h1>
+  <div class="body figbody">
+    <div class="figwrap">
+      <svg class="fig" viewBox="0 0 1060 300" aria-label="H becomes position 7, plus 3 is 10, which is K. X is 23, plus 3 is 26, modulo 26 is 0, which is A.">
+        <g font-family="JetBrains Mono,monospace" text-anchor="middle">
+          <g class="fx d1"><rect x="20" y="40" width="110" height="80" rx="12" fill="#1c2430" stroke="#00dcb4" stroke-width="2"/><text x="75" y="95" font-size="40" fill="#e8eef0">H</text></g>
+          <g class="fx d2"><text x="190" y="72" font-size="12" fill="#8b98a5">position</text><text x="190" y="102" font-size="30" fill="#58a6ff">7</text></g>
+          <g class="fx d3"><text x="320" y="72" font-size="12" fill="#8b98a5">+ key</text><text x="320" y="102" font-size="30" fill="#f0b429">+3 = 10</text></g>
+          <g class="fx d4"><text x="480" y="72" font-size="12" fill="#8b98a5">% 26</text><text x="480" y="102" font-size="30" fill="#f0b429">10</text></g>
+          <g class="fx d5"><rect x="560" y="40" width="110" height="80" rx="12" fill="#1c2430" stroke="#ff6f91" stroke-width="2"/><text x="615" y="95" font-size="40" fill="#ff6f91">K</text></g>
+          <g class="fx d5"><rect x="20" y="170" width="110" height="80" rx="12" fill="#1c2430" stroke="#00dcb4" stroke-width="2"/><text x="75" y="225" font-size="40" fill="#e8eef0">X</text></g>
+          <g class="fx d6"><text x="190" y="202" font-size="12" fill="#8b98a5">position</text><text x="190" y="232" font-size="30" fill="#58a6ff">23</text></g>
+          <g class="fx d6"><text x="320" y="202" font-size="12" fill="#8b98a5">+ key</text><text x="320" y="232" font-size="30" fill="#f0b429">+3 = 26</text></g>
+          <g class="fx d7"><text x="480" y="202" font-size="12" fill="#ff6f91">% 26 · wraps!</text><text x="480" y="232" font-size="30" fill="#ff6f91">0</text></g>
+          <g class="fx d8"><rect x="560" y="170" width="110" height="80" rx="12" fill="#1c2430" stroke="#ff6f91" stroke-width="2"/><text x="615" y="225" font-size="40" fill="#ff6f91">A</text></g>
+        </g>
+        <g stroke="#2a3440" stroke-width="2"><line x1="130" y1="80" x2="160" y2="80"/><line x1="220" y1="80" x2="250" y2="80"/><line x1="400" y1="80" x2="440" y2="80"/><line x1="520" y1="80" x2="556" y2="80"/>
+          <line x1="130" y1="210" x2="160" y2="210"/><line x1="220" y1="210" x2="250" y2="210"/><line x1="400" y1="210" x2="440" y2="210"/><line x1="520" y1="210" x2="556" y2="210"/></g>
+        <g font-family="Inter,sans-serif" font-size="14" fill="#e8eef0" class="fx d4">
+          <rect x="720" y="30" width="320" height="230" rx="12" fill="#161b22" stroke="#2a3440"/>
+          <text x="740" y="64" font-family="JetBrains Mono,monospace" font-size="15" fill="#00dcb4">ord("H") → 72</text><text x="740" y="86" fill="#8b98a5">letter to its code number</text>
+          <text x="740" y="124" font-family="JetBrains Mono,monospace" font-size="15" fill="#00dcb4">chr(75) → "K"</text><text x="740" y="146" fill="#8b98a5">code number back to a letter</text>
+          <text x="740" y="184" font-family="JetBrains Mono,monospace" font-size="15" fill="#f0b429">26 % 26 → 0</text><text x="740" y="206" fill="#8b98a5">% = remainder: keeps us in 0–25,</text><text x="740" y="226" fill="#8b98a5">so Z wraps round to A</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="1.3 The program flowchart">
+  <div class="tag fx">1.3</div>
+  <h1 class="sh fx d1">The program flowchart</h1>
+  <div class="body figbody">
+    <div class="figwrap">
+      <svg class="fig" viewBox="0 0 1000 330" aria-label="Flowchart: show menu, if Q quit, if E or D ask for message and key, encrypt or decrypt, print, loop back to menu">
+        <g font-family="JetBrains Mono,monospace" font-size="14" text-anchor="middle">
+          <g class="fx"><rect x="20" y="140" width="150" height="50" rx="25" fill="#1c2430" stroke="#2a3440" stroke-width="2"/><text x="95" y="170" fill="#e8eef0">START</text></g>
+          <g class="fx d1"><rect x="210" y="135" width="160" height="60" rx="10" fill="#1c2430" stroke="#58a6ff" stroke-width="2"/><text x="290" y="160" fill="#58a6ff">show menu</text><text x="290" y="180" font-size="12" fill="#8b98a5">E / D / Q</text></g>
+          <g class="fx d2"><path d="M 470 105 L 550 165 L 470 225 L 390 165 Z" fill="#1c2430" stroke="#f0b429" stroke-width="2"/><text x="470" y="170" fill="#f0b429">choice?</text></g>
+          <g class="fx d3"><rect x="400" y="20" width="140" height="50" rx="25" fill="#1c2430" stroke="#ff6f91" stroke-width="2"/><text x="470" y="50" fill="#ff6f91">Q → END</text></g>
+          <g class="fx d4"><rect x="600" y="135" width="170" height="60" rx="10" fill="#1c2430" stroke="#2a3440" stroke-width="2"/><text x="685" y="160" fill="#e8eef0">ask message</text><text x="685" y="180" fill="#e8eef0">+ key</text></g>
+          <g class="fx d5"><rect x="810" y="100" width="170" height="50" rx="10" fill="#1c2430" stroke="#00dcb4" stroke-width="2"/><text x="895" y="130" fill="#00dcb4">E: encrypt()</text></g>
+          <g class="fx d5"><rect x="810" y="180" width="170" height="50" rx="10" fill="#1c2430" stroke="#00dcb4" stroke-width="2"/><text x="895" y="210" fill="#00dcb4">D: decrypt()</text></g>
+          <g class="fx d6"><rect x="600" y="260" width="170" height="50" rx="10" fill="#1c2430" stroke="#2a3440" stroke-width="2"/><text x="685" y="290" fill="#e8eef0">print result</text></g>
+        </g>
+        <g fill="none" stroke="#2a3440" stroke-width="2.5">
+          <path d="M 170 165 L 210 165" class="draw d1" style="--len:40"/><path d="M 370 165 L 390 165" class="draw d2" style="--len:20"/>
+          <path d="M 470 105 L 470 70" class="draw d3" style="--len:35"/><path d="M 550 165 L 600 165" class="draw d4" style="--len:50"/>
+          <path d="M 770 155 L 810 125 M 770 175 L 810 205" class="draw d5" style="--len:60"/>
+          <path d="M 895 230 L 895 285 L 770 285" class="draw d6" style="--len:180"/>
+          <path d="M 600 285 L 290 285 L 290 195" stroke="#00dcb4" stroke-dasharray="6 6" class="draw d7" style="--len:420"/>
+        </g>
+        <text x="440" y="310" font-family="JetBrains Mono,monospace" font-size="12" fill="#00dcb4" class="fx d7">while True: loop back</text>
+        <circle r="7" fill="#00dcb4" class="travel" style="offset-path:path('M 290 165 L 470 165 L 685 165 L 895 125 L 895 285 L 290 285 L 290 195')"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Module 1 Hands-on">
+  <div class="tag fx">Hands-on · Module 1</div>
+  <h1 class="sh fx d1">Activity: Pseudocode on paper</h1>
+  <div class="body">
+    <div class="col fx d2"><div class="hands-on">
+      <div class="lbl">10 minutes · pairs</div>
+      <h3>Plan before you code</h3>
+      <p>Pseudocode = the steps in plain English. Write how you would encrypt one message, then compare with the sample.</p>
+      <div class="steps"><div><b>01</b><span>Write the steps in your own words.</span></div><div><b>02</b><span>Circle where you need a loop and where you need if/else.</span></div><div><b>03</b><span>Reveal the sample and compare.</span></div></div>
+    </div></div>
+    <div class="col fx d3"><div class="cards grid3 rvgrid"><div class="card rv" data-col="#58a6ff"><h3><span class="k">1</span>Get the input</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">Step 1</b><span>Ask for the message and the key.</span></div></div><div class="card rv" data-col="#58a6ff"><h3><span class="k">2</span>Prepare the answer</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">Step 2</b><span>Start with an empty result = "".</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">3</span>Go through the message</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">Step 3 · loop</b><span>For each letter in the message…</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">4</span>Letter or not?</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">Step 4 · if/else</b><span>If it is a letter: shift it by the key (wrap with %). Else: keep it.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">5</span>Build the result</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">Step 5</b><span>Add the new letter to result.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">6</span>Show it</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">Step 6</b><span>After the loop, print result.</span></div></div></div><div class="rvbar"><button class="btn rvall">REVEAL ALL</button><button class="btn ghost rvreset">RESET</button><span class="rvcount" style="font-family:var(--mono);font-size:12px;color:var(--mint)"></span></div></div>
+  </div>
+</section>
+
+<section class="slide divider" data-title="Module 2">
+  <div class="num fx">02</div>
+  <h1 class="fx d1">Build It, Step by Step</h1>
+  <div class="items">
+    <div class="fx d2"><b>2.1</b>Shift one letter</div>
+    <div class="fx d3"><b>2.2</b>Encrypt and decrypt a whole message</div>
+    <div class="fx d4"><b>2.3</b>The full menu program</div>
+    <div class="fx d5" style="margin-top:10px"><b style="color:var(--amber)">↓</b><span style="color:var(--amber)">FYP build: cipher.py checkpoints</span></div>
+  </div>
+</section>
+
+<section class="slide" data-title="2.1 Shift one letter">
+  <div class="tag fx">2.1 · Step 1</div>
+  <h1 class="sh fx d1">Step 1: a function that shifts one letter</h1>
+  <div class="body figbody">
+    <div class="figside" style="max-width:none;flex:1">
+      <div class="card fx d2"><h3><span class="k">new</span>def = define a function</h3><p>A reusable mini-program. You give it inputs (letter, key) and it <span style="font-family:var(--mono);color:var(--mint)">return</span>s an answer.</p></div>
+      <div class="card fx d3" style="margin-top:12px"><h3><span class="k">why</span>start = ord("A") or ord("a")</h3><p>Upper and lower case letters start at different code numbers.</p></div>
+      <div class="card fx d4" style="margin-top:12px"><h3><span class="k">try</span>Change the test lines</h3><p>Shift "Z" by 1. Shift "a" by 25. What happens with "7"?</p></div>
+    </div>
+    <div class="figside fx d3"><div class="pyrun" data-out="K
+a
+!"><div class="ph"><span>🐍 step1.py</span><span><button class="reset">RESET</button><button class="run">RUN ▶</button></span></div><textarea spellcheck="false" wrap="off" rows="18">def shift_letter(letter, key):
+    if letter.isupper():
+        start = ord(&quot;A&quot;)
+    elif letter.islower():
+        start = ord(&quot;a&quot;)
+    else:
+        return letter   # not a letter: keep it
+    position = ord(letter) - start      # A=0 … Z=25
+    new_position = (position + key) % 26  # wrap
+    return chr(start + new_position)
+
+print(shift_letter(&quot;H&quot;, 3))
+print(shift_letter(&quot;x&quot;, 3))
+print(shift_letter(&quot;!&quot;, 3))
+</textarea><pre></pre></div></div>
+  </div>
+</section>
+
+<section class="slide" data-title="2.2 Encrypt a whole message">
+  <div class="tag fx">2.2 · Step 2</div>
+  <h1 class="sh fx d1">Step 2: loop through every letter</h1>
+  <div class="body figbody">
+    <div class="figside" style="max-width:none;flex:1">
+      <div class="card fx d2"><h3><span class="k">loop</span>for letter in message</h3><p>Shift each letter and add it to <span style="font-family:var(--mono);color:var(--mint)">result</span> — exactly your pseudocode.</p></div>
+      <div class="card accent fx d3" style="margin-top:12px"><h3><span class="k">smart</span>decrypt = encrypt with −key</h3><p>Going back 3 is the same as shifting by −3. One line, no new code!</p></div>
+      <div class="theory fx d4" style="margin-top:12px"><div class="lbl">Check</div><p>Does "Meet at the kopitiam!" come back exactly the same after decrypting?</p></div>
+    </div>
+    <div class="figside fx d3"><div class="pyrun" data-out="Phhw dw wkh nrslwldp!
+Meet at the kopitiam!"><div class="ph"><span>🐍 step2.py</span><span><button class="reset">RESET</button><button class="run">RUN ▶</button></span></div><textarea spellcheck="false" wrap="off" rows="18">def shift_letter(letter, key):
+    if letter.isupper():
+        start = ord(&quot;A&quot;)
+    elif letter.islower():
+        start = ord(&quot;a&quot;)
+    else:
+        return letter   # not a letter: keep it
+    position = ord(letter) - start      # A=0 … Z=25
+    new_position = (position + key) % 26  # wrap
+    return chr(start + new_position)
+
+
+def encrypt(message, key):
+    result = &quot;&quot;
+    for letter in message:
+        result += shift_letter(letter, key)
+    return result
+
+def decrypt(message, key):
+    return encrypt(message, -key)
+
+secret = encrypt(&quot;Meet at the kopitiam!&quot;, 3)
+print(secret)
+print(decrypt(secret, 3))
+</textarea><pre></pre></div></div>
+  </div>
+</section>
+
+<section class="slide" data-title="2.3 The full menu program">
+  <div class="tag fx">2.3 · Step 3</div>
+  <h1 class="sh fx d1">Step 3: add the menu loop — your finished program</h1>
+  <div class="body figbody">
+    <div class="figside" style="max-width:none;flex:1">
+      <div class="card fx d2"><h3><span class="k">while True</span>Run forever…</h3><p>…until the user types Q, then <span style="font-family:var(--mono);color:var(--mint)">break</span>.</p></div>
+      <div class="card fx d3" style="margin-top:12px"><h3><span class="k">.upper()</span>Accept e or E</h3><p>Makes the menu forgiving.</p></div>
+      <div class="card fx d4" style="margin-top:12px"><h3><span class="k">in (…)</span>Valid choices</h3><p><span style="font-family:var(--mono)">choice in ("E", "D")</span> checks both at once.</p></div>
+      <p style="font-size:12.5px;color:var(--muted);margin-top:8px" class="fx d5">Pop-up boxes will ask for your input. Type Q to finish.</p>
+    </div>
+    <div class="figside fx d3"><div class="pyrun" data-out="=== codencode Secret Agent Cipher ===
+(E)ncrypt, (D)ecrypt or (Q)uit? E
+Message: Meet at the kopitiam!
+Key (1-25): 3
+🔒 Phhw dw wkh nrslwldp!
+(E)ncrypt, (D)ecrypt or (Q)uit? Q
+Mission over. Goodbye, agent!"><div class="ph"><span>🐍 cipher.py</span><span><button class="reset">RESET</button><button class="run">RUN ▶</button></span></div><textarea spellcheck="false" wrap="off" rows="18">def shift_letter(letter, key):
+    if letter.isupper():
+        start = ord(&quot;A&quot;)
+    elif letter.islower():
+        start = ord(&quot;a&quot;)
+    else:
+        return letter   # not a letter: keep it
+    position = ord(letter) - start      # A=0 … Z=25
+    new_position = (position + key) % 26  # wrap
+    return chr(start + new_position)
+
+
+def encrypt(message, key):
+    result = &quot;&quot;
+    for letter in message:
+        result += shift_letter(letter, key)
+    return result
+
+def decrypt(message, key):
+    return encrypt(message, -key)
+
+
+print(&quot;=== codencode Secret Agent Cipher ===&quot;)
+while True:
+    choice = input(&quot;(E)ncrypt, (D)ecrypt or (Q)uit? &quot;).upper()
+    if choice == &quot;Q&quot;:
+        print(&quot;Mission over. Goodbye, agent!&quot;)
+        break
+    elif choice in (&quot;E&quot;, &quot;D&quot;):
+        text = input(&quot;Message: &quot;)
+        key = int(input(&quot;Key (1-25): &quot;))
+        if choice == &quot;E&quot;:
+            print(&quot;🔒&quot;, encrypt(text, key))
+        else:
+            print(&quot;🔓&quot;, decrypt(text, key))
+    else:
+        print(&quot;Please type E, D or Q.&quot;)
+</textarea><pre></pre></div></div>
+  </div>
+</section>
+
+<section class="slide" data-title="Module 2 Hands-on: FYP build">
+  <div class="tag fx">Hands-on · Module 2 · FYP</div>
+  <h1 class="sh fx d1">FYP build: cipher.py in Thonny</h1>
+  <div class="body">
+    <div class="col fx d2"><div class="hands-on">
+      <div class="lbl">35 minutes · solo (help your neighbour!)</div>
+      <h3>Type it yourself — don't copy-paste</h3>
+      <p>Typing it line by line is how you learn. Tick each checkpoint with the trainer as you go.</p>
+      <div class="steps"><div><b>01</b><span>New file in Thonny → save as cipher.py.</span></div><div><b>02</b><span>Build Step 1, run, test.</span></div><div><b>03</b><span>Add Step 2, run, test.</span></div><div><b>04</b><span>Add the menu (Step 3). Run the full program.</span></div></div>
+    </div></div>
+    <div class="col fx d3"><div class="cards grid3 rvgrid"><div class="card rv" data-col="#00dcb4"><h3><span class="k">CP1</span>shift_letter("H", 3) prints K</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">✓ Step 1</b><span>Function works for one letter.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">CP2</span>shift_letter("Z", 1) prints A</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">✓ Wrap</b><span>The % 26 is working.</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">CP3</span>encrypt("Hi!", 1) gives Ij!</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">✓ Step 2</b><span>Loop + punctuation kept.</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">CP4</span>decrypt(encrypt(x, 5), 5) == x</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">✓ Reversible</b><span>Decrypt undoes encrypt.</span></div></div><div class="card rv" data-col="#58a6ff"><h3><span class="k">CP5</span>Menu loops until Q</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">✓ Step 3</b><span>while True + break.</span></div></div><div class="card rv" data-col="#58a6ff"><h3><span class="k">CP6</span>Typing X in the menu</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">✓ Handled</b><span>Shows "Please type E, D or Q."</span></div></div></div><div class="rvbar"><button class="btn rvall">REVEAL ALL</button><button class="btn ghost rvreset">RESET</button><span class="rvcount" style="font-family:var(--mono);font-size:12px;color:var(--mint)"></span></div></div>
+  </div>
+</section>
+
+<section class="slide divider" data-title="Module 3">
+  <div class="num fx">03</div>
+  <h1 class="fx d1">Test, Level Up, Present</h1>
+  <div class="items">
+    <div class="fx d2"><b>3.1</b>Test it like a professional</div>
+    <div class="fx d3"><b>3.2</b>Level-up challenges</div>
+    <div class="fx d4"><b>3.3</b>Live demo: the finished agent console</div>
+    <div class="fx d5" style="margin-top:10px"><b style="color:var(--amber)">↓</b><span style="color:var(--amber)">Showcase + rubric</span></div>
+  </div>
+</section>
+
+<section class="slide" data-title="3.1 Test it">
+  <div class="tag fx">3.1</div>
+  <h1 class="sh fx d1">Run these 6 tests. All must pass.</h1>
+  <div class="body">
+    <div class="col fx d2"><div class="cards grid3 rvgrid"><div class="card rv" data-col="#00dcb4"><h3><span class="k">T1</span>Encrypt "abc", key 1</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">bcd</b><span>Basic shift.</span></div></div><div class="card rv" data-col="#00dcb4"><h3><span class="k">T2</span>Encrypt "xyz", key 3</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#00dcb4">abc</b><span>Wraps round.</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">T3</span>Encrypt "Hello World", key 3</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">Khoor Zruog</b><span>Keeps capitals and the space.</span></div></div><div class="card rv" data-col="#f0b429"><h3><span class="k">T4</span>Encrypt "RM2.97b!", key 5</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#f0b429">WR2.97g!</b><span>Numbers and symbols unchanged.</span></div></div><div class="card rv" data-col="#58a6ff"><h3><span class="k">T5</span>Decrypt "Khoor", key 3</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#58a6ff">Hello</b><span>Reverses correctly.</span></div></div><div class="card rv" data-col="#ff6f91"><h3><span class="k">T6</span>Encrypt "agent", key 26</h3><div class="hint">click to reveal ▸</div><div class="ans"><b style="background:#ff6f91">agent</b><span>Key 26 = full circle. Should you block it?</span></div></div></div><div class="rvbar"><button class="btn rvall">REVEAL ALL</button><button class="btn ghost rvreset">RESET</button><span class="rvcount" style="font-family:var(--mono);font-size:12px;color:var(--mint)"></span></div></div>
+  </div>
+  <div class="theory fx d3"><div class="lbl">Edge cases</div><p>What if the user types "abc" as the key? Your program crashes with ValueError. Level-up: use <span style="font-family:var(--mono);color:var(--mint)">try / except</span> to ask again.</p></div>
+</section>
+
+<section class="slide" data-title="3.2 Level-up challenges">
+  <div class="tag fx">3.2</div>
+  <h1 class="sh fx d1">Finished early? Level up</h1>
+  <div class="body figbody">
+    <div class="figside" style="max-width:none;flex:1">
+      <div class="cards grid2">
+        <div class="card fx d2"><h3><span class="k">⭐</span>Crack mode</h3><p>Add (C)rack to the menu: brute-force all 25 keys (code on the right).</p></div>
+        <div class="card fx d3"><h3><span class="k">⭐</span>Safe key input</h3><p>try / except so a typo in the key doesn't crash the program.</p></div>
+        <div class="card fx d4"><h3><span class="k">⭐⭐</span>Secret files</h3><p>Encrypt a whole .txt file with <span style="font-family:var(--mono)">open()</span>, save as secret.txt.</p></div>
+        <div class="card fx d5"><h3><span class="k">⭐⭐⭐</span>Vigenère cipher</h3><p>Use a keyword so each letter gets a different shift. Much harder to crack!</p></div>
+      </div>
+    </div>
+    <div class="figside fx d3"><div class="pyrun" data-out="key  1: Vjg rcuuyqtf ku qtcpig
+key  2: Uif qbttxpse jt psbohf
+key  3: The password is orange
+…"><div class="ph"><span>🐍 crack.py</span><span><button class="reset">RESET</button><button class="run">RUN ▶</button></span></div><textarea spellcheck="false" wrap="off" rows="14">def shift_letter(letter, key):
+    if letter.isupper():
+        start = ord(&quot;A&quot;)
+    elif letter.islower():
+        start = ord(&quot;a&quot;)
+    else:
+        return letter   # not a letter: keep it
+    position = ord(letter) - start      # A=0 … Z=25
+    new_position = (position + key) % 26  # wrap
+    return chr(start + new_position)
+
+
+def encrypt(message, key):
+    result = &quot;&quot;
+    for letter in message:
+        result += shift_letter(letter, key)
+    return result
+
+def decrypt(message, key):
+    return encrypt(message, -key)
+
+
+def crack(message):
+    for key in range(1, 26):
+        print(f&quot;key {key:2}: {decrypt(message, key)}&quot;)
+
+crack(&quot;Wkh sdvvzrug lv rudqjh&quot;)
+</textarea><pre></pre></div></div>
+  </div>
+</section>
+
+<section class="slide" data-title="3.3 Live demo: agent console">
+  <div class="tag fx">3.3 · Interactive</div>
+  <h1 class="sh fx d1">What a finished project looks like</h1>
+  <div class="body figbody">
+    <div class="figwrap fx d2" style="flex-direction:column;align-items:stretch">
+      <div id="con" style="background:#070a0d;border:1px solid var(--line);border-radius:12px;font-family:var(--mono);font-size:15px;color:#00dcb4;padding:16px 18px;height:330px;overflow:auto;white-space:pre-wrap">=== codencode Secret Agent Cipher ===</div>
+      <div style="display:flex;gap:10px;margin-top:10px"><input id="conIn" placeholder="type here and press Enter" style="flex:1;background:#0a0e13;border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:15px;padding:11px 13px;border-radius:9px;outline:none;user-select:text"><button class="btn" id="conGo">ENTER ↵</button></div>
+    </div>
+    <div class="figside" style="max-width:380px">
+      <div class="def"><div class="lbl">Try it</div><h4>Same logic as cipher.py</h4><p>Type <b>E</b>, a message, then a key. Then try <b>D</b> to decrypt it back, and <b>C</b> to crack a message.</p></div>
+      <div class="controls" style="justify-content:flex-start"><button class="btn ghost" id="conReset">RESTART</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Module 3: Showcase &amp; rubric">
+  <div class="tag fx">Hands-on · Module 3 · FYP Showcase</div>
+  <h1 class="sh fx d1">Showcase: 2-minute demo + rubric</h1>
+  <div class="body">
+    <div class="col fx d2"><div class="hands-on">
+      <div class="lbl">25 minutes · everyone presents</div>
+      <h3>Your 2-minute demo</h3>
+      <div class="steps"><div><b>01</b><span>Encrypt a message live with a key from the audience.</span></div><div><b>02</b><span>Decrypt it back.</span></div><div><b>03</b><span>Explain one line of code you're proud of.</span></div><div><b>04</b><span>Show any level-up you added.</span></div></div>
+    </div></div>
+    <div class="col fx d3">
+      <table class="cps">
+        <tr><th>Criteria</th><th style="width:90px">Marks</th></tr>
+        <tr><td>Encrypts correctly (tests T1–T4)</td><td style="font-family:var(--mono);color:var(--mint)">/ 5</td></tr>
+        <tr><td>Decrypts correctly (T5) and menu loops until Q</td><td style="font-family:var(--mono);color:var(--mint)">/ 5</td></tr>
+        <tr><td>Readable code: clear names, comments, functions</td><td style="font-family:var(--mono);color:var(--mint)">/ 4</td></tr>
+        <tr><td>Demo and explanation</td><td style="font-family:var(--mono);color:var(--mint)">/ 4</td></tr>
+        <tr><td>Level-up challenge (bonus)</td><td style="font-family:var(--mono);color:var(--mint)">/ 2</td></tr>
+        <tr><td><b>Total · pass 12</b></td><td style="font-family:var(--mono);color:var(--amber)"><b>/ 20</b></td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Recap &amp; Summary">
+  <div class="tag fx">Recap &amp; Summary · Course Complete</div>
+  <h1 class="sh fx d1">Seven sessions. One program you built yourself.</h1>
+  <div class="body"><div class="col fx d2">
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:12px">
+      <div class="card"><h3><span class="k">S01</span></h3><p>Your data &amp; footprint</p></div>
+      <div class="card"><h3><span class="k">S02</span></h3><p>How networks carry it</p></div>
+      <div class="card"><h3><span class="k">S03</span></h3><p>How scammers trick you</p></div>
+      <div class="card"><h3><span class="k">S04</span></h3><p>What malware does</p></div>
+      <div class="card"><h3><span class="k">S05</span></h3><p>Encryption &amp; passwords</p></div>
+      <div class="card"><h3><span class="k">S06</span></h3><p>Python basics</p></div>
+      <div class="card accent"><h3><span class="k">S07</span></h3><p>Your cipher.py 🎓</p></div>
+    </div>
+  </div></div>
+  <div class="body" style="flex:0 0 auto;margin-top:0">
+    <div class="col fx d3"><div class="card"><h3>Keep going</h3><p>Finish a level-up challenge, put cipher.py on GitHub, and share it in your portfolio. Python Fundamentals at codencode is the next step.</p></div></div>
+    <div class="col fx d4"><div class="card"><h3>Your 5 lifelong habits</h3><p>2FA everywhere · passphrases + a password manager · think before you click · update everything · 3-2-1 backups.</p></div></div>
+  </div>
+</section>
+
+<section class="slide" data-title="Review Learning Outcomes">
+  <div class="tag fx">Review Learning Outcomes</div>
+  <h1 class="sh fx d1">Did we get there?</h1>
+  <p class="sub fx d2">Rate yourself honestly — and then collect your certificate. 🎓</p>
+  <div class="body"><div class="col cards fx d3">
+    <div class="card"><h3><span class="k">LO1</span>I planned my program with pseudocode before coding</h3><p style="font-family:var(--mono);color:var(--mint)">1 — 2 — 3 — 4 — 5</p></div>
+    <div class="card"><h3><span class="k">LO2</span>My cipher.py encrypts and decrypts and passes all 6 tests</h3><p style="font-family:var(--mono);color:var(--mint)">Yes — Not yet</p></div>
+    <div class="card accent"><h3><span class="k">LO3</span>I demoed my program and scored 12 / 20 or more</h3><p style="font-family:var(--mono);color:var(--mint)">Yes — Not yet</p></div>
+  </div></div>
+  <p class="caption fx d4">codencode.my · Cybersecurity Fundamentals complete · Congratulations, agents!</p>
+</section>
+
+</div>
+
+<div id="nav">
+  <button class="navbtn" onclick="go(-1)">PREV</button>
+  <div id="dots"></div>
+  <button class="navbtn" onclick="go(1)">NEXT</button>
+</div>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0;
+const dots=document.getElementById('dots');
+slides.forEach((s,n)=>{const d=document.createElement('div');d.className='dot';
+  d.onclick=()=>show(n);dots.appendChild(d);});
+function show(n){
+  if(n<0||n>=slides.length)return;
+  slides[i].classList.remove('active');
+  i=n;
+  // force reflow so entry animations restart cleanly
+  void slides[i].offsetWidth;
+  slides[i].classList.add('active');
+  document.getElementById('counter').textContent=String(i+1).padStart(2,'0')+' / '+slides.length;
+  document.getElementById('titlebar').textContent=slides[i].dataset.title||'';
+  document.getElementById('progress').style.width=((i+1)/slides.length*100)+'%';
+  [...dots.children].forEach((d,n2)=>d.classList.toggle('on',n2===i));
+}
+function go(d){show(i+d);}
+function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+addEventListener('keydown',e=>{
+  if(['ArrowRight',' ','PageDown'].includes(e.key)){e.preventDefault();go(1);}
+  if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(-1);}
+  if(e.key==='Home')show(0);
+  if(e.key==='End')show(slides.length-1);
+  if(e.key==='f')fs();
+});
+
+/* ---------- copy-to-clipboard on every code block ---------- */
+(function(){
+  document.querySelectorAll('pre.code').forEach(pre=>{
+    const source = pre.textContent;               // capture BEFORE adding the button
+    const btn = document.createElement('button');
+    btn.className = 'copybtn';
+    btn.type = 'button';
+    btn.textContent = 'COPY';
+    btn.addEventListener('click', async e=>{
+      e.stopPropagation();
+      try{
+        await navigator.clipboard.writeText(source);
+      }catch(err){                                 // file:// fallback
+        const ta=document.createElement('textarea');
+        ta.value=source; ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select();
+        try{document.execCommand('copy');}catch(_){}
+        document.body.removeChild(ta);
+      }
+      btn.textContent='COPIED'; btn.classList.add('done');
+      setTimeout(()=>{btn.textContent='COPY'; btn.classList.remove('done');},1400);
+    });
+    pre.appendChild(btn);
+  });
+})();
+
+
+/* ---------- password crack-time slider ---------- */
+(function(){
+  const sets={lower:26,upper:26,digit:10,symbol:32}, on={lower:true,upper:false,digit:true,symbol:false};
+  const len=document.getElementById('pwLen'); if(!len)return;
+  const samples={lower:'abcdefghijkmnopqrstuvwxyz',upper:'ABCDEFGHJKLMNPQRSTUVWXYZ',digit:'0123456789',symbol:'!@#$%&*?'};
+  function fmt(s){
+    if(s<1)return 'instantly';
+    const u=[['seconds',60],['minutes',60],['hours',24],['days',365],['years',1e3],['thousand years',1e3],['million years',1e3],['billion years',1e9]];
+    let v=s,n='seconds';
+    for(const [name,step] of u){n=name;if(v<step)break;v/=step;}
+    return (v<10?v.toFixed(1):Math.round(v).toLocaleString())+' '+n;
+  }
+  function upd(){
+    const L=+len.value; document.getElementById('pwLenV').textContent=L;
+    let c=0,pool='',parts=[];for(const k in on)if(on[k]){c+=sets[k];pool+=samples[k];parts.push(sets[k]);}
+    if(!c){on.lower=true;return upd();}
+    const secs=Math.pow(c,L)/1e10/2;
+    let s='';for(let i=0;i<L;i++)s+=pool[(i*7+3)%pool.length];
+    document.getElementById('pwSample').textContent=s;
+    const t=document.getElementById('pwTime');t.textContent=fmt(secs);
+    const lg=Math.log10(Math.max(secs,1)),w=Math.min(860,40+lg*48);
+    const col=secs<86400?'#ff6f91':secs<3.15e7*100?'#f0b429':'#00dcb4';
+    const bar=document.getElementById('pwBar');bar.setAttribute('width',w);bar.setAttribute('fill',col);t.setAttribute('fill',col);
+    document.getElementById('pwEq').innerHTML=parts.join(' + ')+' = <b>'+c+'</b> characters<br>'+c+'<sup>'+L+'</sup> combinations';
+    document.querySelectorAll('[data-set]').forEach(b=>b.classList.toggle('ghost',!on[b.dataset.set]));
+  }
+  document.querySelectorAll('[data-set]').forEach(b=>b.addEventListener('click',()=>{on[b.dataset.set]=!on[b.dataset.set];upd();}));
+  len.addEventListener('input',upd);upd();
+})();
+
+/* ---------- spot-the-clues puzzle ---------- */
+(function(){
+  const C=[['Company ID badge','Reveals where he works — a scammer can pose as "HR" or IT.','#00dcb4'],['House number 12A','With the location tag, reveals where he lives.','#58a6ff'],['Car plate JOK 4821','Reveals his car — and when he is not home.','#f0b429'],['Location tag','Narrows it to his exact neighbourhood.','#ff6f91']];
+  const hs=[...document.querySelectorAll('.hs')],cards=[...document.querySelectorAll('.pzc')];if(!hs.length)return;
+  function on(i){hs[i].classList.add('on');const c=cards[i];c.classList.add('on');c.querySelector('.k').textContent=String(i+1).padStart(2,'0');c.querySelector('.k').style.color=C[i][2];c.querySelector('.t').textContent=C[i][0];c.querySelector('.d').textContent=C[i][1];
+    document.getElementById('pzScore').textContent=hs.filter(h=>h.classList.contains('on')).length+' / 4 found';}
+  hs.forEach((h,i)=>h.addEventListener('click',e=>{e.stopPropagation();on(i);}));
+  document.getElementById('pzNext').onclick=()=>{const i=hs.findIndex(h=>!h.classList.contains('on'));if(i>=0)on(i);};
+  document.getElementById('pzReset').onclick=()=>{hs.forEach(h=>h.classList.remove('on'));cards.forEach((c,i)=>{c.classList.remove('on');c.querySelector('.k').textContent='?';c.querySelector('.k').style.color='';c.querySelector('.t').textContent='Clue '+(i+1)+' — hidden';c.querySelector('.d').textContent=['Look at what he\'s wearing.','Look at the gate.','Look at the driveway.','Look below the photos.'][i];});document.getElementById('pzScore').textContent='0 / 4 found';};
+})();
+
+/* ---------- fake profit count-up (slide 14) ---------- */
+(function(){
+  const el=document.getElementById('profitTxt');if(!el)return;
+  const slide=el.closest('.slide');let raf=null;
+  function run(){cancelAnimationFrame(raf);const t0=performance.now(),D=3200;
+    (function f(t){const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent='+RM'+Math.round(87124*e).toLocaleString('en-MY');if(k<1)raf=requestAnimationFrame(f);})(t0);}
+  new MutationObserver(()=>{if(slide.classList.contains('active'))run();}).observe(slide,{attributes:true,attributeFilter:['class']});
+})();
+
+/* ---------- IP classifier (S2) ---------- */
+(function(){
+  const inp=document.getElementById('ipIn');if(!inp)return;
+  function cls(o){const a=o[0];
+    if(a===0)return['Reserved','0.x.x.x is reserved',1,'#8b98a5'];
+    if(a===127)return['Loopback','127.x.x.x — your own machine talking to itself',1,'#8b98a5'];
+    if(a<=126)return['Class A','',1,'#00dcb4'];if(a<=191)return['Class B','',2,'#58a6ff'];if(a<=223)return['Class C','',3,'#f0b429'];
+    if(a<=239)return['Class D','Multicast — one-to-many, no host part',4,'#ff6f91'];return['Class E','Experimental — reserved, not for normal use',4,'#8b98a5'];}
+  function priv(o){return o[0]===10||(o[0]===172&&o[1]>=16&&o[1]<=31)||(o[0]===192&&o[1]===168);}
+  function upd(){const parts=inp.value.trim().split('.');const ok=parts.length===4&&parts.every(p=>/^\d{1,3}$/.test(p)&&+p<=255);
+    const ok2=document.getElementById('ipOk');ok2.textContent=ok?'valid':'not a valid IPv4';ok2.style.color=ok?'var(--mint)':'var(--coral)';
+    for(let i=0;i<4;i++)document.getElementById('t'+i).textContent=parts[i]!==undefined?parts[i]:'?';
+    if(!ok){document.getElementById('ipClass').textContent='Invalid';document.getElementById('ipClass').setAttribute('fill','#ff6f91');
+      document.getElementById('ipNote').textContent='Each octet must be 0–255, four octets separated by dots';for(let i=0;i<4;i++)document.getElementById('o'+i).setAttribute('stroke',parts[i]!==undefined&&(+parts[i]>255||!/^\d+$/.test(parts[i]))?'#ff6f91':'#2a3440');return;}
+    const o=parts.map(Number),[n,note,net,col]=cls(o);
+    document.getElementById('ipClass').textContent=n;document.getElementById('ipClass').setAttribute('fill',col);
+    for(let i=0;i<4;i++)document.getElementById('o'+i).setAttribute('stroke',i<net?col:'#58a6ff');
+    const pv=priv(o)?'Private':(o[0]===127||o[0]===0||o[0]>=224?'Special':'Public');
+    document.getElementById('ipNote').textContent=note||(pv+' · network = first '+net+' octet'+(net>1?'s':'')+' · host = the rest (blue)');}
+  inp.addEventListener('input',upd);inp.addEventListener('keydown',e=>e.stopPropagation());
+  document.querySelectorAll('[data-ip]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.ip;upd();});upd();
+})();
+/* ---------- topology cut-a-cable (S2) ---------- */
+(function(){
+  const svg=document.getElementById('topo');if(!svg)return;
+  const T={
+    bus:{n:[[90,110],[230,270],[370,110],[510,270],[620,110]],links:[['b0','b1'],['b1','b2'],['b2','b3'],['b3','b4']],hub:null,
+      bus:true,msg:'Bus: the backbone is one cable. Cut it anywhere and the network splits — the far side loses everyone.'},
+    star:{n:[[350,60],[560,140],[520,320],[180,320],[140,140]],hub:[350,190],msg:'Star: cut one cable and only that device drops. Click the centre switch to see the single point of failure.'},
+    ring:{n:[[350,50],[540,150],[470,330],[230,330],[160,150]],ring:true,msg:'Ring: one cut and the ring still works one way round. Cut a second cable and it splits.'},
+    mesh:{n:[[350,50],[560,150],[480,330],[220,330],[140,150]],mesh:true,msg:'Mesh: traffic reroutes. Try to cut a device off — it takes many cuts.'}};
+  let cur='bus',cut=new Set(),hubDown=false;
+  const L=t=>{const d=T[t],n=d.n.length,E=[];
+    if(d.bus){for(let i=0;i<n;i++)E.push(['tap'+i,'d'+i,'bus'+i]);for(let i=0;i<n-1;i++)E.push(['bb'+i,'bus'+i,'bus'+(i+1)]);}
+    else if(d.hub){for(let i=0;i<n;i++)E.push(['s'+i,'H','d'+i]);}
+    else if(d.ring){for(let i=0;i<n;i++)E.push(['r'+i,'d'+i,'d'+((i+1)%n)]);}
+    else{for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)E.push(['m'+i+'_'+j,'d'+i,'d'+j]);}return E;};
+  function pos(t,id){const d=T[t];if(id==='H')return d.hub;if(id.startsWith('bus')){const i=+id.slice(3);return[d.n[i][0],190];}return d.n[+id.slice(1)];}
+  function reach(t){const E=L(t).filter(e=>!cut.has(e[0])&&!(hubDown&&(e[1]==='H'||e[2]==='H')));const adj={};E.forEach(([,a,b])=>{(adj[a]=adj[a]||[]).push(b);(adj[b]=adj[b]||[]).push(a);});
+    const n=T[t].n.length,comp=[];const seen=new Set();for(let i=0;i<n;i++){const s='d'+i;if(seen.has(s))continue;const q=[s],c=[];seen.add(s);while(q.length){const x=q.shift();if(x[0]==='d')c.push(+x.slice(1));(adj[x]||[]).forEach(y=>{if(!seen.has(y)){seen.add(y);q.push(y);}});}comp.push(c);}
+    comp.sort((a,b)=>b.length-a.length);return comp;}
+  function draw(){const d=T[cur];let h='';const E=L(cur);
+    if(d.bus)h+='';
+    E.forEach(([id,a,b])=>{const[p,q]=[pos(cur,a),pos(cur,b)];const c=cut.has(id);const main=id.startsWith('bb');
+      h+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="'+(c?'#ff6f91':(main?'#00dcb4':'#2a3440'))+'" stroke-width="'+(main?6:3)+'" '+(c?'stroke-dasharray="6 8"':'')+'/>';
+      h+='<line data-e="'+id+'" x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="transparent" stroke-width="22" style="cursor:pointer"/>';
+      if(c){const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;h+='<text x="'+mx+'" y="'+(my+7)+'" text-anchor="middle" font-size="20">✂️</text>';}});
+    const comp=reach(cur),ok=new Set(comp[0]);
+    if(d.hub){h+='<rect data-h="1" x="'+(d.hub[0]-34)+'" y="'+(d.hub[1]-28)+'" width="68" height="56" rx="10" fill="#1c2430" stroke="'+(hubDown?'#ff6f91':'#58a6ff')+'" stroke-width="3" style="cursor:pointer"/><text x="'+d.hub[0]+'" y="'+(d.hub[1]+5)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="12" fill="'+(hubDown?'#ff6f91':'#58a6ff')+'" style="pointer-events:none">'+(hubDown?'DOWN':'SWITCH')+'</text>';}
+    d.n.forEach((p,i)=>{const live=!hubDown&&ok.has(i)&&comp[0].length>1||(!hubDown&&comp.length===1);const bad=hubDown||!ok.has(i)||comp[0].length===1;
+      h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="24" fill="#1c2430" stroke="'+(bad?'#ff6f91':'#00dcb4')+'" stroke-width="3"/><text x="'+p[0]+'" y="'+(p[1]+7)+'" text-anchor="middle" font-size="20">'+(bad?'💻':'💻')+'</text><text x="'+p[0]+'" y="'+(p[1]+44)+'" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="'+(bad?'#ff6f91':'#8b98a5')+'">PC '+(i+1)+'</text>';});
+    svg.innerHTML=h;
+    const off=hubDown?d.n.length:d.n.length-comp[0].length;
+    document.getElementById('topoEq').innerHTML=(cut.size||hubDown?('Cuts: <b>'+cut.size+(hubDown?' + switch':'')+'</b> · Devices cut off: <b style="color:'+(off?'var(--coral)':'var(--mint)')+'">'+off+' / '+d.n.length+'</b><br>'):'✂️ Your mouse is now scissors — click any cable to cut it.<br>')+'<span style="color:var(--muted)">'+d.msg+'</span>';
+    svg.querySelectorAll('[data-e]').forEach(l=>l.onclick=()=>{const id=l.dataset.e;cut.has(id)?cut.delete(id):cut.add(id);draw();});
+    const hb=svg.querySelector('[data-h]');if(hb)hb.onclick=()=>{hubDown=!hubDown;draw();};}
+  document.querySelectorAll('#topoBtns [data-t]').forEach(b=>b.onclick=()=>{cur=b.dataset.t;cut=new Set();hubDown=false;document.querySelectorAll('#topoBtns [data-t]').forEach(x=>x.classList.toggle('ghost',x!==b));draw();});
+  document.getElementById('topoReset').onclick=()=>{cut=new Set();hubDown=false;draw();};
+  draw();
+})();
+
+/* ---------- TV screen rotation (S2 ACR slide) ---------- */
+(function(){const r=document.getElementById('tvScr'),t=document.getElementById('tvTxt');if(!r)return;
+  const S=[['#3b82c4','K-drama ep. 7'],['#7c3aed','PS5 · HDMI 2'],['#f97316','Shopee ad']];let i=0;
+  setInterval(()=>{i=(i+1)%S.length;r.setAttribute('fill',S[i][0]);t.textContent=S[i][1];},2000);})();
+
+/* ---------- built-in game pages ---------- */
+function openGame(k){const b=atob(document.getElementById('g-'+k).textContent.trim());const u=new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)));
+  const ov=document.getElementById('gameOv');ov.innerHTML='';const f=document.createElement('iframe');f.srcdoc=u;ov.appendChild(f);ov.classList.add('on');}
+function closeGame(){const ov=document.getElementById('gameOv');ov.classList.remove('on');ov.innerHTML='';}
+window.addEventListener('message',e=>{if(e.data==='closeGame')closeGame();});
+document.addEventListener('keydown',e=>{if(document.getElementById('gameOv').classList.contains('on')){e.stopImmediatePropagation();if(e.key==='Escape')closeGame();}},true);
+document.querySelectorAll('[data-game]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openGame(a.dataset.game);}));
+
+/* ---------- click-to-reveal answer cards ---------- */
+document.querySelectorAll('.rvgrid').forEach(g=>{
+  const cards=[...g.querySelectorAll('.rv')],cnt=g.parentElement.querySelector('.rvcount');
+  const upd=()=>{if(cnt)cnt.textContent=cards.filter(c=>c.classList.contains('shown')).length+' / '+cards.length+' revealed';};
+  cards.forEach(c=>c.addEventListener('click',()=>{c.classList.toggle('shown');c.style.borderColor=c.classList.contains('shown')?c.dataset.col:'';upd();}));
+  const bar=g.parentElement;
+  bar.querySelector('.rvall')?.addEventListener('click',()=>{cards.forEach(c=>{c.classList.add('shown');c.style.borderColor=c.dataset.col;});upd();});
+  bar.querySelector('.rvreset')?.addEventListener('click',()=>{cards.forEach(c=>{c.classList.remove('shown');c.style.borderColor='';});upd();});
+  upd();});
+
+/* ---------- generic hotspot puzzles ---------- */
+document.querySelectorAll('.hsp').forEach(P=>{
+  const hs=[...P.querySelectorAll('.hs2')],cards=[...P.querySelectorAll('.hsc')],sc=P.querySelector('.hscount');
+  const hidden=cards.map(c=>[c.querySelector('.t').textContent,c.querySelector('.d').textContent]);
+  function on(i){hs[i].classList.add('on');const c=cards[i];c.classList.add('on');c.querySelector('.k').textContent=String(i+1).padStart(2,'0');c.querySelector('.t').textContent=c.dataset.t;c.querySelector('.d').textContent=c.dataset.d;sc.textContent=hs.filter(h=>h.classList.contains('on')).length+' / '+hs.length+' found';}
+  hs.forEach((h,i)=>h.addEventListener('click',()=>on(i)));
+  P.querySelector('.hsnext').onclick=()=>{const i=hs.findIndex(h=>!h.classList.contains('on'));if(i>=0)on(i);};
+  P.querySelector('.hsreset').onclick=()=>{hs.forEach(h=>h.classList.remove('on'));cards.forEach((c,i)=>{c.classList.remove('on');c.querySelector('.k').textContent='?';c.querySelector('.t').textContent=hidden[i][0];c.querySelector('.d').textContent=hidden[i][1];});sc.textContent='0 / '+hs.length+' found';};
+  sc.textContent='0 / '+hs.length+' found';});
+
+/* ---------- live Python runners (Pyodide, online) ---------- */
+(function(){const R=[...document.querySelectorAll('.pyrun')];if(!R.length)return;let py=null,loading=null;
+ function load(){if(py)return Promise.resolve(py);if(loading)return loading;
+  loading=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';
+   s.onload=()=>loadPyodide().then(p=>{py=p;py.runPython("import builtins,js\ndef _inp(p=''):\n    r=js.prompt(str(p))\n    v='' if r is None else str(r)\n    print(str(p)+v)\n    return v\nbuiltins.input=_inp");res(py);}).catch(rej);
+   s.onerror=()=>rej(new Error('offline'));document.head.appendChild(s);setTimeout(()=>rej(new Error('timeout')),25000);});
+  return loading;}
+ R.forEach(r=>{const ta=r.querySelector('textarea'),out=r.querySelector('pre'),orig=ta.value;
+  ta.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.value=ta.value.slice(0,s)+'    '+ta.value.slice(ta.selectionEnd);ta.selectionStart=ta.selectionEnd=s+4;}});
+  r.querySelector('.reset').onclick=()=>{ta.value=orig;out.textContent='';out.classList.remove('err');};
+  r.querySelector('.run').onclick=async()=>{out.classList.remove('err');out.textContent='⏳ starting Python…';
+   try{const p=await load();let buf='';p.setStdout({batched:t=>buf+=t+'\n'});p.setStderr({batched:t=>buf+=t+'\n'});
+    try{p.runPython(ta.value);out.textContent=buf||'(no output)';}catch(e){out.classList.add('err');const m=String(e.message||e).trim().split('\n');out.textContent=buf+m.slice(-1)[0];}}
+   catch(e){out.innerHTML=html(r.dataset.out||'')+'<span class="note">Offline — showing the expected output. Connect to the internet to run your own code, or paste it into Thonny.</span>';}};});
+ function html(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}})();
+
+/* ---------- agent console (S7) ---------- */
+(function(){const C=document.getElementById('con');if(!C)return;const I=document.getElementById('conIn');
+ const sh=(t,k)=>t.replace(/[a-zA-Z]/g,c=>{const s=c<='Z'?65:97;return String.fromCharCode(s+((c.charCodeAt(0)-s+k)%26+26)%26);});
+ let st='menu',ch='',msg='';
+ const out=(t,col)=>{const d=document.createElement('div');d.textContent=t;if(col)d.style.color=col;C.appendChild(d);C.scrollTop=C.scrollHeight;};
+ const menu=()=>{out('(E)ncrypt, (D)ecrypt, (C)rack or (Q)uit?','#8b98a5');st='menu';};
+ function go(){const v=I.value;I.value='';out('> '+v,'#e8eef0');
+  if(st==='menu'){const c=v.trim().toUpperCase();if(c==='Q'){out('Mission over. Goodbye, agent!');st='done';return;}
+   if(['E','D','C'].includes(c)){ch=c;st='msg';out('Message:','#8b98a5');return;}out('Please type E, D, C or Q.','#ff6f91');menu();return;}
+  if(st==='msg'){msg=v;if(ch==='C'){for(let k=1;k<=25;k++)out('key '+String(k).padStart(2)+': '+sh(msg,-k),'#8b98a5');menu();return;}st='key';out('Key (1-25):','#8b98a5');return;}
+  if(st==='key'){const k=parseInt(v);if(isNaN(k)){out('Key must be a number!','#ff6f91');out('Key (1-25):','#8b98a5');return;}
+   out((ch==='E'?'🔒 ':'🔓 ')+sh(msg,ch==='E'?k:-k),'#f0b429');menu();return;}
+  if(st==='done'){out('(press RESTART to run again)','#8b98a5');}}
+ I.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();});document.getElementById('conGo').onclick=go;
+ document.getElementById('conReset').onclick=()=>{C.innerHTML='=== codencode Secret Agent Cipher ===';menu();};menu();})();
+
+show(0);
+</script>
+<div id="gameOv"></div>
+</body>
+</html>

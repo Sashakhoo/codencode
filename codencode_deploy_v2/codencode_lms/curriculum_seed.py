@@ -44,6 +44,43 @@ PYTHON_INTERMEDIATE_SESSIONS = [
     (7, 'Session 07: Project Completion with Claude', 'pi-session-07.html'),
 ]
 
+CYBERSECURITY_SESSIONS = [
+    (1, 'Session 01: You Are Your Data', 'cyber-session-01.html'),
+    (2, 'Session 02: How Your Data Travels', 'cyber-session-02.html'),
+    (3, 'Session 03: Social Engineering & Phishing', 'cyber-session-03.html'),
+    (4, 'Session 04: What is Malware', 'cyber-session-04.html'),
+    (5, 'Session 05: Encryption & Decryption', 'cyber-session-05.html'),
+    (6, 'Session 06: What is Python', 'cyber-session-06.html'),
+    (7, 'Session 07: FYP — Python Encryption Program', 'cyber-session-07.html'),
+]
+
+CYBERSECURITY_SESSION_EXTRAS = [
+    (1, 'Activity: Breach Bingo + Domino Hack',
+     'mission-a-pwned.html',
+     'Interactive game: discover how breaches happen and chain your own '
+     'domino-style hack sequence.'),
+    (1, 'Activity: OSINT Detective',
+     'mission-b-osint.html',
+     'Open-Source Intelligence challenge: find hidden clues using only '
+     'public information.'),
+    (2, 'Activity: Topology Detective',
+     'topology-detective.html',
+     'Identify network topologies and trace how data travels across '
+     'different network layouts.'),
+    (3, 'Activity: Phish or Legit?',
+     'phish-or-legit.html',
+     'Test your skills at spotting phishing emails, URLs, and social '
+     'engineering attempts.'),
+    (4, 'Activity: Malware Detective',
+     'malware-detective.html',
+     'Investigate suspicious files and behaviour to identify different '
+     'types of malware.'),
+    (5, 'Activity: Secret Agent Race',
+     'secret-agent-race.html',
+     'Race to encrypt and decrypt secret messages using different '
+     'cipher techniques.'),
+]
+
 ML_SESSIONS = [
     (1, 'ML Session 01: Feature Engineering', 'ml-session-01.html'),
     (2, 'ML Session 02: Intro to Machine Learning', 'ml-session-02.html'),
@@ -85,6 +122,12 @@ CURRICULUM = [
         'include': ['python intermediate'],
         'exclude': [],
         'sessions': PYTHON_INTERMEDIATE_SESSIONS,
+    },
+    {
+        'include': ['cybersecurity'],
+        'exclude': [],
+        'sessions': CYBERSECURITY_SESSIONS,
+        'extras': CYBERSECURITY_SESSION_EXTRAS,
     },
     {
         'include': ['machine learning'],
