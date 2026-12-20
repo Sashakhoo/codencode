@@ -31,7 +31,9 @@ from models import (db, to_myt, User, Course, Enrollment, Attendance, Certificat
 # enabled:            show Member Club to students and on the public portal
 # require_paid:       only students with a paid enrolment can be proposed
 # missed_uses_lesson: a lesson marked absent also comes off the remaining count
-BOOL_SETTINGS = {'enabled': False, 'require_paid': False, 'missed_uses_lesson': False}
+# *_open:             open that page; until then members see "Opening soon"
+BOOL_SETTINGS = {'enabled': False, 'require_paid': False, 'missed_uses_lesson': False,
+                 'rewards_open': False, 'referrals_open': False, 'privileges_open': False}
 _LAST_NUMBER = 'last_member_number'
 
 # Lowest to highest. New members start on the first one.

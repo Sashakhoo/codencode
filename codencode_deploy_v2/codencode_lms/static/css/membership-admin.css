@@ -24,3 +24,12 @@
 .mca-bal{font-weight:600}.mca-err{color:#A93226}.mca-err:empty{display:none}
 #view-membership a.btn{text-decoration:none}
 .mca-dialog .mca-set{display:flex;gap:12px;border:0;padding:0}.mca-dialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
+/* rewards, referrals, offers */
+.mca-h{margin:22px 0 10px;font-size:15px}.mca-row.mca-h h3{margin:0;font-size:15px}
+.mca-code{width:200px!important;font-family:ui-monospace,Menlo,monospace!important;text-transform:uppercase}
+.mca-dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
+.mca-dialog .mca-set{align-items:flex-start;font-weight:400}
+.mca-field{border:0;margin:0;padding:0}.mca-field legend{font-weight:500;font-size:13px;margin-bottom:8px;padding:0}.mca-field .mca-row{gap:18px}
+.mca-hist{display:grid;gap:8px;margin-top:8px;font-size:12.5px}.mca-hist div{display:flex;justify-content:space-between;gap:14px}.mca-hist b{white-space:nowrap}
+.mca-dialog summary{cursor:pointer;font-weight:500;font-size:13px}
+.mca-use[hidden]{display:none}

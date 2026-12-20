@@ -1,4 +1,4 @@
-# Member Club: Phase 1 notes
+# Member Club notes (Phases 1 and 2)
 
 ## How it fits the existing LMS
 One Flask app serves the LMS, admin dashboard, form portal and public certificate checks. Member Club adds to it and reuses:
@@ -20,7 +20,8 @@ One Flask app serves the LMS, admin dashboard, form portal and public certificat
 - Tier benefits are not confirmed, so students see none.
 
 ## Files
-- New: `membership.py`, `templates/membership_verify.html`, `static/css/membership.css`, `static/css/membership-admin.css`, `static/js/membership.js`, `static/js/membership-admin.js`, `tests/test_membership.py`
+- New: `membership.py`, `templates/membership_verify.html`, `static/css/membership.css`, `static/css/membership-admin.css`, `static/js/membership.js`, `static/js/membership-admin.js`, `tests/`
+- New in Phase 2: `membership_rewards.py`, `static/js/membership-rewards.js`, `static/js/membership-rewards-admin.js`
 - Changed: `models.py` (new tables), `app.py` (registration, startup, clean-up when a student or course is deleted), `templates/lms.html`, `templates/admin.html`, `templates/portal.html`
 
 ## Addresses
@@ -29,11 +30,15 @@ One Flask app serves the LMS, admin dashboard, form portal and public certificat
 | `/portal` | Existing portal, plus the Member Club tile |
 | `/membership` | Membership dashboard |
 | `/membership/card` | Full-screen card |
-| `/membership/rewards`, `/referrals`, `/portfolio`, `/events`, `/privileges` | "Opening soon" until their phase |
+| `/membership/rewards`, `/referrals`, `/privileges` | "Opening soon" until opened in Settings |
+| `/membership/portfolio`, `/events` | "Opening soon" until Phase 3 |
+| `/portal?ref=CODE` | Registration form, with the sign-up recorded as a referral |
 | `/membership/verify/{token}` | Public QR check: valid or not, no name |
 
 ## Database
 Six new tables, created at startup. No existing table is altered: `membership_tiers`, `memberships`, `membership_cards`, `lesson_reconciliations`, `membership_settings`, `membership_audit_logs`.
+
+Phase 2 adds six more the same way: `reward_rules`, `reward_transactions`, `referral_codes`, `referrals`, `member_offers`, `reward_redemptions`.
 
 ## Lesson rules
 - Present and late count as completed. A lesson with no attendance record uses nothing, so a cancelled class costs nothing. The course's "Session 7 of 7" position is never used.
@@ -41,23 +46,32 @@ Six new tables, created at startup. No existing table is altered: `membership_ti
 - Admins confirm older lessons as "N completed of the first X". Attendance counts only after lesson X, so nothing is counted twice. Every confirmation is kept.
 - The LMS has no record of rescheduled or cancelled classes, so those are not shown.
 
+## Rewards, referrals and privileges
+- Points and course credit (RM) are separate balances, worked out from approved entries in `reward_transactions`. There is no cash withdrawal.
+- All reward rules start off and at zero. Turning on enrolment or completion proposes points from that moment, never for earlier activity, and an admin approves each entry. Event and achievement points are awarded by hand.
+- Changing a rule affects new entries only. Spending uses the points that expire soonest.
+- A referral can be approved once the new student is enrolled and has paid. Self-referrals, existing students and repeat rewards are refused; a phone number shared with the member needs a second confirmation. Members see dates and status, never who signed up.
+- An offer that costs points is a reward; a free one is a privilege. Offers start as drafts and show in the language they were typed in. They can be unpublished, not deleted.
+- Claiming takes the points at once. Rejecting or cancelling gives them back with their original expiry date. Approving creates the voucher code.
+- Using course credit only lowers the balance. Staff still enter the discount on the student's payment.
+
 ## Deploy
 1. Back up the production database.
 2. Merge and deploy. Nothing changes for students: Member Club starts switched off.
 3. Admin > Membership > Settings: choose the eligibility and missed-lesson rules.
 4. Issue cards: check flagged students, issue one card, test it on a phone.
 5. Issue the rest, then turn on "Show Member Club to students".
+6. Phase 2, when its values are approved: set "What members earn", publish offers, then open each page in Settings.
 
 `PUBLIC_LMS_URL` is optional. Without it, QR codes use `https://learn.codencode.my`; set it on a staging site.
 
 ## Roll back
 - Quick: turn off "Show Member Club to students". Existing QR codes still answer.
-- Full: redeploy the previous version. The new tables stay unused and no existing data is affected. Before deleting a student who has a membership or confirmed lessons, return to this version: the old code does not know these tables and Postgres will refuse the deletion.
+- Full: redeploy the previous version. The new tables stay unused and no existing data is affected. Before deleting a student who has a membership, confirmed lessons, points or referrals, return to this version: the old code does not know these tables and Postgres will refuse the deletion.
 
 ## Tests
     pip install pytest pypdf
     python -m pytest tests -q
 
 ## Roadmap
-- Phase 2: points and rewards, referrals, privileges, vouchers
 - Phase 3: parent access, portfolios, events, priority registration, analytics

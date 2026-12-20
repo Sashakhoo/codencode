@@ -1347,3 +1347,108 @@ class MembershipAuditLog(db.Model):
         return {'id': self.id, 'actor': self.actor_name or '', 'member_id': self.member_id or '',
                 'action': self.action, 'detail': self.detail or '',
                 'created_at': to_myt(self.created_at).strftime('%d %b %Y, %I:%M %p')}
+
+
+# ─────────────────────────────────────────────
+# Member Club phase 2: rewards, referrals, offers (see membership_rewards.py)
+# ─────────────────────────────────────────────
+class RewardRule(db.Model):
+    """What an activity earns. Everything starts off and at zero."""
+    __tablename__ = 'reward_rules'
+    code         = db.Column(db.String(20), primary_key=True)   # membership_rewards.RULES
+    points       = db.Column(db.Integer, nullable=False, default=0)
+    credit_sen   = db.Column(db.Integer, nullable=False, default=0)   # referrals only
+    expires_days = db.Column(db.Integer, nullable=False, default=0)   # 0 = never
+    is_active    = db.Column(db.Boolean, nullable=False, default=False)
+    active_since = db.Column(db.DateTime)      # earlier activity is never rewarded
+
+    def to_dict(self):
+        return {'code': self.code, 'points': self.points, 'credit_sen': self.credit_sen,
+                'expires_days': self.expires_days, 'is_active': bool(self.is_active)}
+
+
+class RewardTransaction(db.Model):
+    """Ledger for two separate balances: points, and course credit in sen.
+    Balances are always worked out from approved rows; nothing stores a total.
+    Rows are never deleted or re-valued, only decided."""
+    __tablename__ = 'reward_transactions'
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    currency   = db.Column(db.String(10), nullable=False)    # points | credit
+    amount     = db.Column(db.Integer, nullable=False)       # negative = spent
+    status     = db.Column(db.String(10), nullable=False, default='pending')  # pending | approved | rejected | voided
+    kind       = db.Column(db.String(20), nullable=False)    # a rule code, redeem, use or adjust
+    detail     = db.Column(db.String(200), nullable=False, default='')
+    source_key = db.Column(db.String(200), unique=True)      # stops the same thing being rewarded twice
+    expires_on = db.Column(db.Date)                          # last day it can be spent
+    created_by = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    decided_by = db.Column(db.Integer)
+    decided_at = db.Column(db.DateTime)
+
+
+class ReferralCode(db.Model):
+    __tablename__ = 'referral_codes'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True)
+    code    = db.Column(db.String(12), unique=True, nullable=False)
+
+
+class Referral(db.Model):
+    """A sign-up that came through a member's link. The sign-up itself stays in
+    registrations; nothing about the new student is copied here."""
+    __tablename__ = 'referrals'
+    id               = db.Column(db.Integer, primary_key=True)
+    referrer_id      = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    registration_id  = db.Column(db.Integer, db.ForeignKey('registrations.id'), unique=True, nullable=False)
+    referred_user_id = db.Column(db.Integer, unique=True)    # set on approval: one reward per new student
+    status           = db.Column(db.String(10), nullable=False, default='pending')  # pending | approved | rejected
+    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    decided_by       = db.Column(db.Integer)
+    decided_at       = db.Column(db.DateTime)
+
+    referrer     = db.relationship('User')
+    registration = db.relationship('Registration')
+
+
+class MemberOffer(db.Model):
+    """A reward (costs points) or a privilege (free). Hidden until published."""
+    __tablename__ = 'member_offers'
+    id            = db.Column(db.Integer, primary_key=True)
+    title         = db.Column(db.String(120), nullable=False)
+    category      = db.Column(db.String(20), nullable=False)
+    description   = db.Column(db.Text, nullable=False, default='')
+    terms         = db.Column(db.Text, nullable=False, default='')
+    how_to_use    = db.Column(db.Text, nullable=False, default='')
+    points_cost   = db.Column(db.Integer, nullable=False, default=0)
+    claimable     = db.Column(db.Boolean, nullable=False, default=True)   # False = information only
+    tiers         = db.Column(db.String(60), nullable=False, default='')  # comma-separated codes, '' = all
+    founding_only = db.Column(db.Boolean, nullable=False, default=False)
+    starts_on     = db.Column(db.Date)
+    ends_on       = db.Column(db.Date)
+    quantity      = db.Column(db.Integer)                    # NULL = unlimited
+    per_member    = db.Column(db.Integer)                    # NULL = unlimited
+    per_year      = db.Column(db.Boolean, nullable=False, default=False)  # per_member resets each 1 January
+    voucher_days  = db.Column(db.Integer, nullable=False, default=90)
+    is_published  = db.Column(db.Boolean, nullable=False, default=False)
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class Redemption(db.Model):
+    """A member's claim on an offer. Title and cost are kept as they were then."""
+    __tablename__ = 'reward_redemptions'
+    id             = db.Column(db.Integer, primary_key=True)
+    user_id        = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    offer_id       = db.Column(db.Integer, db.ForeignKey('member_offers.id'), nullable=False, index=True)
+    transaction_id = db.Column(db.Integer, db.ForeignKey('reward_transactions.id'))
+    title          = db.Column(db.String(120), nullable=False)
+    points         = db.Column(db.Integer, nullable=False, default=0)
+    status         = db.Column(db.String(10), nullable=False, default='requested')  # requested | approved | used | rejected | cancelled
+    voucher_code   = db.Column(db.String(20), unique=True)
+    expires_on     = db.Column(db.Date)
+    created_at     = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    decided_at     = db.Column(db.DateTime)
+    used_at        = db.Column(db.DateTime)
+
+    user        = db.relationship('User')
+    offer       = db.relationship('MemberOffer')
+    transaction = db.relationship('RewardTransaction')

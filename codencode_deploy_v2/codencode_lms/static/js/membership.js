@@ -99,6 +99,7 @@
     const recent = cs.flatMap(c => c.recent.map(r => ({...r, course: c.title}))).slice(0, 5);
     return hero + `<div class="mc-in">
       <div class="mc-figs">${fig('mc.completed', `${sum('completed')} / ${sum('total')}`)}${fig('mc.remaining', sum('remaining'))}${fig('mc.missed', sum('missed'))}${fig('mc.certs', ME.certificates)}</div>
+      <div id="mc-perks" hidden></div>
       <h2>${T('mc.journey')}</h2>${cs.length ? cs.map(journey).join('') : `<div class="mc-sheet mc-mut">${T('mc.noCourses')}</div>`}
       ${ME.certificates ? `<div><button type="button" class="mc-btn dk" onclick="switchView('certificates')">${T('mc.viewCerts')}</button></div>` : ''}
       <div class="mc-2"><div class="mc-sheet"><h2>${T('mc.upcoming')}</h2><div id="mc-upcoming">${upcomingHtml()}</div></div>
@@ -118,6 +119,7 @@
     el.innerHTML = `<section class="mc">${clubHtml()}</section>`;
     if (openCard) { openCard = false; if (ME.member && ME.member.status === 'active') mcFull(); }
     if (!$('mc-upcoming')) return;
+    if (window.mcPerks) mcPerks();       // points and credit, see membership-rewards.js
     try {
       const now = new Date();          // reuses the LMS timetable, no separate schedule
       upcoming = ((await GET('/api/sessions/timetable')).events || []).filter(s => new Date(s.start_datetime) >= now).slice(0, 3);
@@ -215,6 +217,8 @@
   for (const k in SOON) addView('club-' + k, () => {
     $('view-club-' + k).innerHTML = `<section class="mc"><div class="mc-empty">${I(SOON[k])}<h2>${T('mc.soon')}</h2><p>${T('mc.soon.' + k)}</p></div></section>`;
   }, 'mc.' + k);
+
+  window.mcKit = {I, line, locale};       // for membership-rewards.js
 
   // Called by bootApp() after login: shows the menu if Member Club is switched
   // on and says which view to open first. Must never stop the LMS from loading.

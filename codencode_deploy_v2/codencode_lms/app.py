@@ -55,6 +55,7 @@ from models import (db, to_myt, User, Course, Enrollment, Recording,
 import models as _models
 import gcal
 import membership
+import membership_rewards
 
 # ─────────────────────────────────────────────
 # App setup
@@ -826,6 +827,7 @@ def public_register():
     )
     db.session.add(reg)
     db.session.commit()
+    membership_rewards.record_referral(reg, data.get('ref'))
 
     e = {k: html_escape(str(v or '')) for k, v in reg.to_dict().items()}
     detail_lines = ''.join(
@@ -2101,6 +2103,7 @@ def admin_student_detail(uid):
     if request.method == 'DELETE':
         if s.role == 'admin':
             return jsonify({'error': 'Cannot delete admin accounts'}), 403
+        membership_rewards.delete_for_user(uid)
         membership.delete_for_user(uid)
         Enrollment.query.filter_by(student_id=uid).delete()
         db.session.delete(s)
@@ -7297,6 +7300,7 @@ def seed_course_curriculum_materials():
 # Init DB & run
 # ─────────────────────────────────────────────
 membership.init_app(app, student_required, admin_required, _csv_safe)
+membership_rewards.init_app(app, student_required, admin_required)
 
 with app.app_context():
     try:
@@ -7308,6 +7312,7 @@ with app.app_context():
         db.create_all()
     try:
         membership.ensure_defaults()
+        membership_rewards.ensure_defaults()
     except Exception:      # Member Club must never stop the LMS from starting
         db.session.rollback()
         app.logger.exception('Member Club setup failed')

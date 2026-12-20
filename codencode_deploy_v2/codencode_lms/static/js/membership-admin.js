@@ -78,6 +78,12 @@
     'mca.s.require_paidText': ['When off, any enrolled student can be issued a card.', '关闭时，所有已报名学员均可获发会员卡。', 'Jika dimatikan, mana-mana pelajar berdaftar boleh menerima kad.'],
     'mca.s.missed_uses_lesson': ['A missed lesson uses up a lesson', '缺席也扣除课时', 'Pelajaran terlepas turut ditolak'],
     'mca.s.missed_uses_lessonText': ['Applies to lessons marked absent. Cancelled classes never use a lesson.', '适用于登记为缺席的课程。已取消的课程不会扣除课时。', 'Untuk pelajaran yang ditanda tidak hadir. Kelas yang dibatalkan tidak ditolak.'],
+    'mca.s.rewards_open': ['Open My Rewards', '开放“我的奖励”', 'Buka Ganjaran Saya'],
+    'mca.s.rewards_openText': ['Members see their points and can claim published rewards. Until then the page says “Opening soon”.', '会员可查看积分并兑换已发布的奖励。开放前页面显示“即将开放”。', 'Ahli boleh melihat mata dan menuntut ganjaran yang diterbitkan. Sebelum itu halaman memaparkan “Akan dibuka”.'],
+    'mca.s.referrals_open': ['Open Refer & Earn', '开放“推荐有礼”', 'Buka Rujuk & Dapat'],
+    'mca.s.referrals_openText': ['Members get an invitation link, and sign-ups through it are recorded. Set the referral reward first.', '会员可获得邀请链接，通过链接的报名会被记录。请先设置推荐奖励。', 'Ahli mendapat pautan jemputan dan pendaftaran melaluinya direkodkan. Tetapkan ganjaran rujukan dahulu.'],
+    'mca.s.privileges_open': ['Open Exclusive Privileges', '开放“尊享礼遇”', 'Buka Keistimewaan Eksklusif'],
+    'mca.s.privileges_openText': ['Members see the privileges you have published.', '会员可查看您已发布的礼遇。', 'Ahli melihat keistimewaan yang anda terbitkan.'],
     'mca.noLog': ['Nothing recorded yet.', '暂无记录。', 'Belum ada rekod.'],
     'mca.when': ['When', '时间', 'Masa'],
     'mca.who': ['By', '操作人', 'Oleh'],
@@ -105,14 +111,14 @@
   const table = (heads, rows, empty) => `<div class="card"><div class="table-wrap"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${heads.length}" class="mca-empty">${empty}</td></tr>`}</tbody></table></div></div>`;
 
   async function load() {
-    try { D = await GET('/api/admin/membership'); }
+    try { const [a, r] = await Promise.all([GET('/api/admin/membership'), GET('/api/admin/membership/rewards')]); D = {...a, r}; }
     catch (err) { root().innerHTML = `<div class="card mca-empty">${e(err.message)}</div>`; return; }
     picked = new Set(D.candidates.filter(c => c.verdict === 'ready' && (!picked || picked.has(c.student_id))).map(c => c.student_id));
     render();
   }
   function render() {
     root().innerHTML = `<div class="section-header mca-head"><div class="section-title">${T('mca.title')}</div></div>
-      <div class="mca-tabs" role="tablist">${['members', 'issue', 'settings', 'log'].map(t => `<button type="button" role="tab" aria-selected="${t === tab}" onclick="mca.tab('${t}')">${T('mca.' + t)}</button>`).join('')}</div>
+      <div class="mca-tabs" role="tablist">${['members', 'requests', 'offers', 'issue', 'settings', 'log'].map(t => `<button type="button" role="tab" aria-selected="${t === tab}" onclick="mca.tab('${t}')">${T('mca.' + t)}${t === 'requests' && mcaR.waiting() ? ` (${mcaR.waiting()})` : ''}</button>`).join('')}</div>
       ${D.settings.enabled ? '' : `<div class="mca-note">${T('mca.off')}</div>`}<div id="mca-body">${TABS[tab]()}</div>`;
   }
 
@@ -123,7 +129,7 @@
       <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this.value)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select></td>
       <td><input type="checkbox" aria-label="${T('mca.founding')}: ${e(m.name)}" ${m.founding ? 'checked' : ''} onchange="mca.founding(${m.id}, this.checked)"></td>
       <td>${m.status === 'active' ? tag(T('mca.active')) : tag(T('mca.suspended'), 'red')}</td><td>${e(m.since)}</td>
-      <td><div class="mca-row">${btn(T('mca.lessons'), `mca.lessons(${m.student_id})`)}${btn(T('mca.newQr'), `mca.qr(${m.id})`)}${m.status === 'active' ? btn(T('mca.suspend'), `mca.suspend(${m.id})`) : btn(T('mca.reactivate'), `mca.reactivate(${m.id})`)}</div></td></tr>`).join('');
+      <td><div class="mca-row">${btn(T('mca.lessons'), `mca.lessons(${m.student_id})`)}${btn(T('mcr.balance'), `mcaR.balance(${m.student_id})`)}${btn(T('mca.newQr'), `mca.qr(${m.id})`)}${m.status === 'active' ? btn(T('mca.suspend'), `mca.suspend(${m.id})`) : btn(T('mca.reactivate'), `mca.reactivate(${m.id})`)}</div></td></tr>`).join('');
   }
   function verdict(c) {
     if (c.verdict === 'ready') return tag(T('mca.v.ready'));
@@ -148,7 +154,7 @@
           <td><b>${e(c.name)}</b><div class="mca-mut">${e(c.email)}</div></td><td>${c.courses.map(e).join('<br>')}</td><td>${verdict(c)}</td>
           <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || c.reasons[0] === 'shared_phone') ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
     },
-    settings: () => `<div class="card mca-pad">${Object.keys(D.settings).map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>`,
+    settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
     log: () => table([T('mca.when'), T('mca.who'), T('mca.what'), T('mca.id'), T('mca.detail')], D.audit.map(a => `<tr><td class="mca-mut">${e(a.created_at)}</td><td>${e(a.actor)}</td><td>${T('mca.a.' + a.action)}</td><td>${e(a.member_id)}</td><td class="mca-mut">${e(a.detail)}</td></tr>`).join(''), T('mca.noLog')),
   };
   const membersTable = () => table([T('mca.member'), T('mca.id'), T('mca.tier'), T('mca.founding'), T('mca.status'), T('mca.since'), T('mca.actions')], memberRows(), T(D.members.length ? 'mca.noMatch' : 'mca.noMembers'));
@@ -224,6 +230,7 @@
       f.elements.course.onchange = show; show();
     },
   };
+  window.mcaKit = {TABS, V, tag, btn, table, ask, act, load, data: () => D};     // for membership-rewards-admin.js
   window.loadMembershipAdmin = load;
   applyLanguage(window.LANG, {rerender: false});
 })();

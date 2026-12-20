@@ -178,6 +178,9 @@ const services = [
    desc:['Check that a codencode.my certificate is genuine.','查询 codencode.my 证书的真实性。','Semak kesahihan sijil codencode.my.']},
 ];
 
+// Someone who followed a member's invitation link (/portal?ref=...).
+const REF = new URLSearchParams(location.search).get('ref') || '';
+
 const VIEWS = {
   register: () => `<form id="f" novalidate>
       ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
@@ -185,6 +188,7 @@ const VIEWS = {
       ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
       ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${options(COURSES)}</select>`)}
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
+      ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
       <button class="btn btn-primary" id="fBtn">${tr('cont')} <i class="fas fa-arrow-right"></i></button>
       <div id="fMsg" role="status"></div></form>`,
@@ -243,7 +247,7 @@ const VIEWS = {
 
 // How each form is sent: endpoint, body builder, thank-you text.
 const SUBMIT = {
-  register: ['/register', fd => ({...Object.fromEntries(fd), source:'portal'}),
+  register: ['/register', fd => ({...Object.fromEntries(fd), source:'portal', ref:REF}),
     ['Thanks for registering! Check your email for a confirmation. We\'ll WhatsApp you within 24 hours to confirm your class slot.','感谢报名！请查看确认邮件，我们将在 24 小时内通过 WhatsApp 与您确认上课时间。','Terima kasih kerana mendaftar! Semak e-mel pengesahan anda. Kami akan WhatsApp anda dalam 24 jam untuk sahkan slot kelas.']],
   corporate: ['/api/public/corporate-enquiry', fd => {
       const skip = new Set(['topics', 'date1', 'date2', 'date3', 'p_name', 'p_dept', 'p_level']);
@@ -347,6 +351,7 @@ $('lang').onchange = e => {
 };
 document.documentElement.lang = ['en','zh','ms'][lang];
 renderHome();
+if (REF) open('register');
 </script>
 </body>
 </html>
