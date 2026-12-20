@@ -154,12 +154,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const COURSES = ['AI for Workplace Productivity','AI for Marketing','AI for Video Creation','AI Agents & Vibe Coding','Python Fundamentals','Cybersecurity','Machine Learning'];
+// Partner classes: offered for sign-up and feedback, not as a corporate topic.
+// Shown in the visitor's language; the English name is what gets saved.
+const EVENING = ['Foon Yew Evening School: AI for Workplace Productivity','宽中夜校：AI 职场','Foon Yew Evening School: AI for Workplace Productivity'];
 const HRDC_BADGES = `<span class="hrdc-badges">
   <img src="/static/img/hrdcorp-registered-provider.webp" alt="HRD Corp registered training provider" width="52" height="52">
   <img src="/static/img/hrdcorp-claimable.webp" alt="HRD Corp claimable" width="52" height="52"></span>`;
 const LOCATIONS = ['Johor Bahru','Kuala Lumpur','Penang','Ipoh','Online'];
 const RATINGS = [[5,['Excellent','非常好','Cemerlang']],[4,['Good','好','Baik']],[3,['Average','一般','Sederhana']],[2,['Fair','较差','Kurang']],[1,['Poor','差','Lemah']]];
 const options = arr => `<option value="">${tr('select')}</option>` + arr.map(v => `<option>${esc(v)}</option>`).join('');
+const courseOptions = () => options(COURSES) + `<option value="${esc(EVENING[0])}">${esc(tr(EVENING))}</option>`;
 const field = (label, control) => `<div class="field"><label class="form-label">${tr(label)}</label>${control}</div>`;
 const honeypot = `<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`;
 
@@ -186,7 +190,7 @@ const VIEWS = {
       ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
       ${field(['Email address','电子邮箱','E-mel'], `<input class="form-input" name="email" type="email" required maxlength="150" autocomplete="email">`)}
       ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
-      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${options(COURSES)}</select>`)}
+      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions()}</select>`)}
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
       ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
@@ -229,7 +233,7 @@ const VIEWS = {
 
   feedback: () => `<form id="f" novalidate>
       ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
-      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${options(COURSES)}</select>`)}
+      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions()}</select>`)}
       <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
         <legend class="form-label">${tr(['Overall rating','整体评分','Penilaian keseluruhan'])}</legend>
         <div class="stars">${RATINGS.map(([n, l]) => `<input type="radio" name="rating" id="r${n}" value="${n}" required><label for="r${n}"><i class="fas fa-star"></i>${n} · ${tr(l)}</label>`).join('')}</div>
