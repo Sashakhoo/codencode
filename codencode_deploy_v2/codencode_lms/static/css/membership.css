@@ -22,7 +22,7 @@
 .mc-in>*,.mc-2>*{min-width:0}
 .mc-hero{background:radial-gradient(circle at 85% 0,var(--em3),transparent 55%),linear-gradient(150deg,var(--em),var(--em2));color:#F7F4EC;padding:34px;display:grid;grid-template-columns:minmax(0,470px) minmax(0,1fr);gap:40px;align-items:center}
 .mc-hero h2{font-size:clamp(26px,3vw,36px);line-height:1.2;color:#F7F4EC;margin:8px 0 20px;overflow-wrap:anywhere}
-.mc-sy{font:400 32px/1 McScript,cursive;color:var(--gold2)}
+.mc-sy{font:400 clamp(25px,7.2vw,32px)/1.1 McScript,cursive;color:var(--gold2)}
 .mc-facts{display:grid;grid-template-columns:auto 1fr;gap:9px 20px;margin-bottom:24px!important}
 .mc-facts dt{color:#B9C6BE}.mc-facts dd{font-weight:500}
 .mc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5BC98E;margin-right:8px}.mc-dot.off{background:#E08C6C}
