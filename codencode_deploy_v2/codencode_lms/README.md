@@ -76,6 +76,19 @@ location /uploads/ {
 
 ---
 
+## Admin Password Recovery
+
+Run on the server, from this folder. It asks for the new password without showing it:
+
+```bash
+flask --app app reset-admin-password
+```
+
+For non-interactive use, set `ADMIN_NEW_PASSWORD` for that one command and remove it afterwards.
+Use `--email` for an admin other than `admin@codencode.my`. There is no web route for this.
+
+---
+
 ## API Endpoints
 
 | Method | URL | Who | What |

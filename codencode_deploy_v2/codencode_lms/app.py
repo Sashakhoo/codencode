@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from dotenv import load_dotenv
 load_dotenv()
 
+import click
 from flask import (Flask, request, jsonify, send_from_directory, send_file,
                    session, g)
 from flask_login import (LoginManager, login_user, logout_user,
@@ -2949,24 +2950,6 @@ def test_email():
 
 
 # ─────────────────────────────────────────────
-# RESET ADMIN (one-time recovery route)
-# ─────────────────────────────────────────────
-@app.route('/api/reset-admin')
-def reset_admin():
-    secret = request.args.get('secret', '')
-    if secret != 'codencode-reset-2026':
-        return jsonify({'error': 'forbidden'}), 403
-    admin = User.query.filter_by(email='admin@codencode.my').first()
-    if not admin:
-        admin = User(name='Admin', email='admin@codencode.my', role='admin',
-                     phone='010-0000000', ic_number='')
-        db.session.add(admin)
-    admin.set_password('admin1234')
-    db.session.commit()
-    return jsonify({'ok': True, 'email': 'admin@codencode.my', 'password': 'admin1234'})
-
-
-# ─────────────────────────────────────────────
 # WELCOME REMINDER  (3 days before class starts)
 # ─────────────────────────────────────────────
 
@@ -3151,6 +3134,25 @@ def seed_demo():
     if created:
         db.session.commit()
         print(f'Default accounts seeded: {", ".join(created)}')
+
+@app.cli.command('reset-admin-password')
+@click.option('--email', default='admin@codencode.my', show_default=True,
+              help='Admin account to update.')
+@click.option('--password', envvar='ADMIN_NEW_PASSWORD', prompt='New admin password',
+              hide_input=True, confirmation_prompt=True,
+              help='Avoid passing this directly; use the prompt or ADMIN_NEW_PASSWORD.')
+def reset_admin_password_command(email, password):
+    """Set a new password for an existing admin account."""
+    if len(password) < 12:
+        raise click.ClickException('Password must be at least 12 characters.')
+    admin = User.query.filter_by(email=email.strip().lower(), role='admin').first()
+    if not admin:
+        raise click.ClickException(f'No admin account found for {email}.')
+    admin.set_password(password)
+    admin.temp_password = None
+    db.session.commit()
+    click.echo(f'Password updated for {admin.email}.')
+
 
 @app.cli.command('reset-certificates')
 def reset_certificates_command():
