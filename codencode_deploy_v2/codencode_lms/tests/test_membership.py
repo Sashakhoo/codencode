@@ -242,7 +242,7 @@ def test_setup_is_repeatable():
 def test_existing_pages_still_work(admin, course):
     u = make_user(course=course)
     anon, s = app.test_client(), login(u)
-    for url in ('/', '/login', '/lms', '/portal', '/register', '/membership', '/membership/card',
+    for url in ('/', '/login', '/lms', '/portal', '/membership', '/membership/card',
                 '/membership/rewards', '/membership/referrals', '/membership/portfolio',
                 '/membership/events', '/membership/privileges'):
         assert anon.get(url).status_code == 200, url
@@ -255,7 +255,7 @@ def test_existing_pages_still_work(admin, course):
     for url in ('/admin', '/api/admin/students', '/api/admin/registrations', '/api/admin/certificates',
                 f'/api/admin/courses/{course.id}/attendance'):
         assert admin.get(url).status_code == 200, url
-    r = anon.post('/register', json={'full_name': 'New Person', 'email': 'new@test.local', 'whatsapp': '0123',
+    r = anon.post('/register', json={'full_name': 'New Person', 'email': 'new@test.local', 'whatsapp': '012-345 6789',
                                      'course': 'Python Fundamentals', 'location': 'Online', 'source': 'portal'})
     assert r.status_code in (200, 201), r.json
     assert anon.post('/api/public/course-feedback', json={'full_name': 'A', 'course': 'Python Fundamentals',

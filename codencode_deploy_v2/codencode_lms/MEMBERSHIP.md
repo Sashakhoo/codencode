@@ -55,6 +55,14 @@ Phase 2 adds six more the same way: `reward_rules`, `reward_transactions`, `refe
 - Claiming takes the points at once. Rejecting or cancelling gives them back with their original expiry date. Approving creates the voucher code.
 - Using course credit only lowers the balance. Staff still enter the discount on the student's payment.
 
+## From sign-up to member
+1. Everyone registers at `/portal`. `/register` now redirects there.
+2. Approving the registration creates the student, enrols them and issues a Classic card. Possible duplicates, shared phones and missing numbers are held for a person in Issue cards. Turn this off with "Issue a Classic card on approval" in Settings. It only runs while Member Club is shown to students.
+3. Courses, prices and the name and phone rules are in `standards.py` and nowhere else.
+4. Registrations > Tidy student details previews the same clean-up for existing students. It saves only what is ticked.
+
+Add Student, workshops and CNC Finance also create students, but do not issue cards.
+
 ## Swap two member IDs
 There is no button for this. On the server: `flask --app app swap-member-numbers CCA0001 CCA0052`. It shows both names and asks before changing anything. QR codes keep working; cards already downloaded or printed show the old ID.
 

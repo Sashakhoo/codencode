@@ -74,6 +74,8 @@
     'mca.noCourses': ['This student has no courses.', '该学员没有课程。', 'Pelajar ini tiada kursus.'],
     'mca.s.enabled': ['Show Member Club to students', '向学员显示会员俱乐部', 'Tunjuk Kelab Ahli kepada pelajar'],
     'mca.s.enabledText': ['Adds the Membership menu to the student LMS and the Member Club tile to the form portal.', '在学员 LMS 中显示会员菜单，并在表单门户中显示会员俱乐部入口。', 'Menambah menu Keahlian dalam LMS pelajar dan jubin Kelab Ahli di portal borang.'],
+    'mca.s.auto_issue': ['Issue a Classic card on approval', '批准报名时自动发放 Classic 会员卡', 'Keluarkan kad Classic semasa kelulusan'],
+    'mca.s.auto_issueText': ['Approving a registration also issues the card. Possible duplicates wait for you in Issue cards.', '批准报名的同时发放会员卡。疑似重复的学员会留在“发放会员卡”中等待您确认。', 'Meluluskan pendaftaran turut mengeluarkan kad. Pelajar yang mungkin bertindih menunggu semakan anda.'],
     'mca.s.require_paid': ['Only paid students are eligible', '仅限已付款学员', 'Hanya pelajar berbayar layak'],
     'mca.s.require_paidText': ['When off, any enrolled student can be issued a card.', '关闭时，所有已报名学员均可获发会员卡。', 'Jika dimatikan, mana-mana pelajar berdaftar boleh menerima kad.'],
     'mca.s.missed_uses_lesson': ['A missed lesson uses up a lesson', '缺席也扣除课时', 'Pelajaran terlepas turut ditolak'],
@@ -155,7 +157,7 @@
           <td><b>${e(c.name)}</b><div class="mca-mut">${e(c.email)}</div></td><td>${c.courses.map(e).join('<br>')}</td><td>${verdict(c)}</td>
           <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || c.reasons[0] === 'shared_phone') ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
     },
-    settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
+    settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'auto_issue', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
     log: () => table([T('mca.when'), T('mca.who'), T('mca.what'), T('mca.id'), T('mca.detail')], D.audit.map(a => `<tr><td class="mca-mut">${e(a.created_at)}</td><td>${e(a.actor)}</td><td>${T('mca.a.' + a.action)}</td><td>${e(a.member_id)}</td><td class="mca-mut">${e(a.detail)}</td></tr>`).join(''), T('mca.noLog')),
   };
   const membersTable = () => table([T('mca.member'), T('mca.id'), T('mca.tier'), T('mca.founding'), T('mca.status'), T('mca.since'), T('mca.actions')], memberRows(), T(D.members.length ? 'mca.noMatch' : 'mca.noMembers'));

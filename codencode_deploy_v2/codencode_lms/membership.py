@@ -19,7 +19,7 @@ import time
 from collections import defaultdict, deque
 from datetime import datetime
 
-from flask import Response, jsonify, render_template, request, send_file, send_from_directory
+from flask import Response, current_app, jsonify, render_template, request, send_file, send_from_directory
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
@@ -27,13 +27,15 @@ from sqlalchemy.orm import joinedload, selectinload
 from models import (db, to_myt, User, Course, Enrollment, Attendance, Certificate,
                     Membership, MembershipCard, MembershipTier, MembershipSetting,
                     MembershipAuditLog, LessonReconciliation)
+from standards import normalize_phone
 
 # enabled:            show Member Club to students and on the public portal
 # require_paid:       only students with a paid enrolment can be proposed
 # missed_uses_lesson: a lesson marked absent also comes off the remaining count
+# auto_issue:         approving a registration also issues a card on the first tier
 # *_open:             open that page; until then members see "Opening soon"
 BOOL_SETTINGS = {'enabled': False, 'require_paid': False, 'missed_uses_lesson': False,
-                 'rewards_open': False, 'referrals_open': False, 'privileges_open': False}
+                 'auto_issue': True, 'rewards_open': False, 'referrals_open': False, 'privileges_open': False}
 _LAST_NUMBER = 'last_member_number'
 
 # Lowest to highest. New members start on the first one.
@@ -199,6 +201,30 @@ def issue_memberships(student_ids, tier, founding=False, confirm_flagged=False):
     counter.value = str(number)
     db.session.commit()
     return issued, skipped
+
+
+def issue_on_approval(user):
+    """Called once an approved registration is saved. Issues a card, or says why
+    not: possible duplicates and the like wait for an admin. A problem here must
+    never undo the enrolment. Returns {'member_id', 'issued', 'held'} or None."""
+    settings = get_settings()
+    if not (settings['enabled'] and settings['auto_issue']):
+        return None
+    user_id = user.id
+    try:
+        m = Membership.query.filter_by(user_id=user_id).first()
+        if m:
+            return {'member_id': m.member_id, 'issued': False, 'held': None}
+        if not normalize_phone(user.phone):
+            return {'member_id': None, 'issued': False, 'held': 'missing'}
+        issued, skipped = issue_memberships({user_id}, _default_tier())
+        if issued:
+            return {'member_id': issued[0]['member_id'], 'issued': True, 'held': None}
+        return {'member_id': None, 'issued': False, 'held': skipped[0]['verdict']}
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception('Automatic member card failed for user %s', user_id)
+        return {'member_id': None, 'issued': False, 'held': 'error'}
 
 
 def swap_numbers(a, b):

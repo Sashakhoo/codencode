@@ -32,7 +32,7 @@ load_dotenv()
 
 import click
 from flask import (Flask, request, jsonify, send_from_directory, send_file,
-                   session, g)
+                   session, g, redirect, url_for, Response)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from sqlalchemy import text
@@ -57,6 +57,7 @@ import models as _models
 import gcal
 import membership
 import membership_rewards
+import standards
 
 # ─────────────────────────────────────────────
 # App setup
@@ -770,7 +771,7 @@ def _certificate_quantity(data):
 def serve_frontend():
     # form.codencode.my points at this same app; its home page is the form portal.
     if request.path == '/' and request.host.split(':')[0].lower().startswith('form.'):
-        return send_from_directory('templates', 'portal.html')
+        return serve_portal()
     return send_from_directory('templates', 'lms.html')
 
 
@@ -795,7 +796,11 @@ def serve_present(mid):
 # ─────────────────────────────────────────────
 @app.route('/register', methods=['GET'])
 def serve_register():
-    return send_from_directory('templates', 'register.html')
+    # The old long form is retired; links to it open the portal's form.
+    args = {'form': 'register'}
+    if request.args.get('ref'):
+        args['ref'] = request.args['ref']
+    return redirect(url_for('serve_portal', **args))
 
 
 @app.route('/register', methods=['POST'])
@@ -813,10 +818,14 @@ def public_register():
         return jsonify({'detail': f'Missing required fields: {", ".join(missing)}'}), 400
     if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', str(data['email']).strip()):
         return jsonify({'detail': 'Please enter a valid email address.'}), 400
+    phone = standards.normalize_phone(data['whatsapp'])
+    if not phone:
+        return jsonify({'code': 'phone', 'detail': 'Please enter a valid phone number, with the country code '
+                                                   'if it is not Malaysian.'}), 400
 
     reg = Registration(
-        full_name          = data['full_name'].strip(),
-        whatsapp           = data['whatsapp'].strip(),
+        full_name          = standards.tidy_name(data['full_name']),
+        whatsapp           = phone,
         email              = data['email'].strip().lower(),
         occupation         = data.get('occupation', '').strip(),
         language           = data.get('language', ''),
@@ -895,27 +904,15 @@ def _finance_ref(reg):
 
 
 def standard_course_fee(title, class_format=''):
-    """Standard price in RM for a course name, or None (half-day courses and
-    anything unknown: the admin types it). Works on both the name a student
-    picked on a form and an LMS course title. Keep in step with
-    defaultCourseFee() in templates/admin.html, which pre-fills the approve
-    panel from the same rules."""
-    t = (title or '').lower()
-    is_python = 'python' in t
-    is_ml = 'machine learning' in t or re.search(r'\bml\b', t) is not None
-    if is_python and is_ml:
-        return 2500          # Python + ML bundle
-    if is_python and class_format == '5v1':
-        return 250           # 5 vs 1 small group, first month (RM875 one-time)
-    if is_python:
-        return 1128          # Python Fundamentals / Python Intermediate
-    if 'cyber' in t:
-        return 1128
-    if 'vibe' in t:
-        return 1128          # Vibe Coding / AI Agents & Vibe Coding
-    if is_ml:
-        return 1500          # Machine Learning
-    return None
+    """Standard price in RM, or None. Prices live in standards.py."""
+    return standards.standard_fee(title, class_format)[0]
+
+
+@app.route('/api/admin/standard-fee')
+@admin_required
+def api_admin_standard_fee():
+    fee, label = standards.standard_fee(request.args.get('title'), request.args.get('class_format', ''))
+    return jsonify({'fee': fee, 'label': label})
 
 
 def _raise_finance_invoice(reg):
@@ -1060,14 +1057,14 @@ def api_admin_approve_registration(rid):
     plain_pw = None
     if not user:
         plain_pw = _DEFAULT_STUDENT_PASSWORD
-        user = User(name=reg.full_name, email=reg.email, role='student',
-                    phone=reg.whatsapp or '', language_pref='en')
+        user = User(name=standards.tidy_name(reg.full_name), email=reg.email, role='student',
+                    phone=standards.clean_phone(reg.whatsapp), language_pref='en')
         user.set_password(plain_pw)
         user.temp_password = plain_pw
         db.session.add(user)
         db.session.flush()
     elif reg.whatsapp and not user.phone:
-        user.phone = reg.whatsapp
+        user.phone = standards.clean_phone(reg.whatsapp)
 
     enr = Enrollment(
         student_id=user.id, course_id=course.id, enrolled_at=enrolled_at,
@@ -1081,6 +1078,7 @@ def api_admin_approve_registration(rid):
     reg.status = 'enrolled'
     reg.user_id = user.id
     db.session.commit()
+    card = membership.issue_on_approval(user)
 
     welcome_sent = False
     if plain_pw and data.get('send_welcome', True):
@@ -1118,6 +1116,7 @@ def api_admin_approve_registration(rid):
     return jsonify({
         'registration': reg.to_dict(),
         'invoice': invoice,
+        'card': card,
         'student_id': user.id,
         'account_created': plain_pw is not None,
         'temp_password': plain_pw,
@@ -1144,7 +1143,10 @@ def serve_favicon():
 
 @app.route('/portal')
 def serve_portal():
-    return send_from_directory('templates', 'portal.html')
+    with open(os.path.join(app.root_path, 'templates', 'portal.html'), encoding='utf-8') as f:
+        page = f.read()
+    courses = _json_mod.dumps(standards.COURSES, ensure_ascii=False).replace('<', '\\u003c')
+    return Response(page.replace('__COURSES__', courses), mimetype='text/html')
 
 
 @app.route('/api/public/corporate-enquiry', methods=['POST'])
@@ -1160,7 +1162,7 @@ def public_corporate_enquiry():
     contact_name = field('contact_name', 100)
     company      = field('company', 200)
     email        = field('email', 150).lower()
-    phone        = field('phone', 30)
+    phone        = standards.clean_phone(field('phone', 30))
     missing = [n for n, v in (('contact_name', contact_name), ('company', company),
                               ('email', email), ('phone', phone)) if not v]
     if missing:
@@ -2063,6 +2065,9 @@ def _admin_student_payload(student):
     return d
 
 
+_BAD_PHONE = 'Enter a valid phone number, for example 012-3456789. Add the country code if it is not Malaysian.'
+
+
 @app.route('/api/admin/students', methods=['GET', 'POST'])
 @admin_required
 def admin_students():
@@ -2080,11 +2085,14 @@ def admin_students():
         return jsonify({'error': 'name and email are required'}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({'error': 'Email already exists'}), 409
+    phone = standards.normalize_phone(data.get('phone'))
+    if not phone:
+        return jsonify({'error': _BAD_PHONE}), 400
     u = User(
-        name          = data['name'].strip(),
+        name          = standards.tidy_name(data['name']),
         email         = email,
         role          = 'student',
-        phone         = data.get('phone', '').strip(),
+        phone         = phone,
         ic_number     = data.get('ic_number', '').strip(),
         language_pref = data.get('language_pref', 'en'),
         bill_company_name = data.get('bill_company_name', '').strip(),
@@ -2098,6 +2106,50 @@ def admin_students():
     db.session.add(u)
     db.session.commit()
     return jsonify({'student': _admin_student_payload(u)}), 201
+
+
+def _tidy_report():
+    """What the one-time tidy-up would change, and what only a person can fix."""
+    students = User.query.filter_by(role='student').order_by(User.name).all()
+    changes, attention = [], []
+    by_name, by_phone = {}, {}
+    for s in students:
+        by_name.setdefault(standards.tidy_name(s.name).lower(), []).append(s)
+        if standards.normalize_phone(s.phone):
+            by_phone.setdefault(standards.normalize_phone(s.phone), []).append(s)
+    for s in students:
+        for field, new in (('name', standards.tidy_name(s.name)), ('phone', standards.clean_phone(s.phone))):
+            old = getattr(s, field) or ''
+            if new != old:
+                changes.append({'student_id': s.id, 'name': s.name, 'field': field, 'from': old, 'to': new})
+        phone = standards.normalize_phone(s.phone)
+        same_name = [o for o in by_name[standards.tidy_name(s.name).lower()] if o.id != s.id]
+        same_phone = [o for o in by_phone.get(phone, []) if o.id != s.id]
+        for problem in filter(None, (
+                'No phone number' if not (s.phone or '').strip() else '' if phone else f'Phone not recognised: {s.phone}',
+                'Placeholder email' if s.email.endswith('.invalid') or 'noemail' in s.email else '',
+                f'Same name as {same_name[0].email}' if same_name else '',
+                f'Same phone as {same_phone[0].name}' if same_phone else '')):
+            attention.append({'student_id': s.id, 'name': s.name, 'email': s.email, 'problem': problem})
+    return {'changes': changes, 'attention': attention}
+
+
+@app.route('/api/admin/students/tidy', methods=['GET', 'POST'])
+@admin_required
+def api_admin_students_tidy():
+    """GET previews. POST applies only the previewed changes sent back, and only
+    where the record still holds the value that was shown."""
+    if request.method == 'GET':
+        return jsonify(_tidy_report())
+    wanted = {(c.get('student_id'), c.get('field'), c.get('from'), c.get('to'))
+              for c in (request.get_json(silent=True) or {}).get('changes') or [] if isinstance(c, dict)}
+    applied = 0
+    for c in _tidy_report()['changes']:
+        if (c['student_id'], c['field'], c['from'], c['to']) in wanted:
+            setattr(db.session.get(User, c['student_id']), c['field'], c['to'])
+            applied += 1
+    db.session.commit()
+    return jsonify({'applied': applied, 'skipped': len(wanted) - applied, **_tidy_report()})
 
 
 def _delete_student_records(s):
@@ -2163,7 +2215,11 @@ def admin_student_detail(uid):
     # PUT
     data = request.get_json()
     if 'name'          in data: s.name          = data['name'].strip()
-    if 'phone'         in data: s.phone         = data['phone'].strip()
+    # An old number in another style doesn't block other edits; a new one is checked.
+    if 'phone' in data and data['phone'].strip() != (s.phone or ''):
+        if data['phone'].strip() and not standards.normalize_phone(data['phone']):
+            return jsonify({'error': _BAD_PHONE}), 400
+        s.phone = standards.clean_phone(data['phone'])
     if 'ic_number'     in data: s.ic_number     = data['ic_number'].strip()
     if 'language_pref' in data: s.language_pref = data['language_pref']
     if 'bill_company_name' in data: s.bill_company_name = data['bill_company_name'].strip()
@@ -2295,8 +2351,8 @@ def finance_enroll():
     if not user:
         plain_pw = _DEFAULT_STUDENT_PASSWORD
         user = User(
-            name=name, email=email, role='student',
-            phone=(data.get('phone') or '').strip(),
+            name=standards.tidy_name(name), email=email, role='student',
+            phone=standards.clean_phone(data.get('phone')),
             language_pref='en',
         )
         user.set_password(plain_pw)
@@ -2305,7 +2361,7 @@ def finance_enroll():
         db.session.commit()
         account_created = True
     else:
-        phone = (data.get('phone') or '').strip()
+        phone = standards.clean_phone(data.get('phone'))
         if phone and not user.phone:
             user.phone = phone
             db.session.commit()
@@ -5068,10 +5124,10 @@ def teacher_add_student():
     else:
         plain_pw = data.get('password') or _DEFAULT_STUDENT_PASSWORD
         student = User(
-            name=name,
+            name=standards.tidy_name(name),
             email=email,
             role='student',
-            phone=(data.get('phone') or '').strip(),
+            phone=standards.clean_phone(data.get('phone')),
             ic_number=(data.get('ic_number') or '').strip(),
             language_pref=data.get('language_pref', 'en'),
         )
@@ -5235,7 +5291,7 @@ def _find_or_create_client(name, email, phone=None):
             user.temp_password = _DEFAULT_STUDENT_PASSWORD
             repaired = True
         if phone and not user.phone:
-            user.phone = phone.strip()
+            user.phone = standards.clean_phone(phone)
         return user, None, {
             'created': False,
             'repaired_login': repaired,
@@ -5243,10 +5299,10 @@ def _find_or_create_client(name, email, phone=None):
             'login_password': user.temp_password if repaired else None,
         }
     user = User(
-        name=(name or email).strip(),
+        name=standards.tidy_name(name) or email,
         email=email,
         role='student',
-        phone=(phone or '').strip(),
+        phone=standards.clean_phone(phone),
         language_pref='en',
     )
     user.set_password(_DEFAULT_STUDENT_PASSWORD)

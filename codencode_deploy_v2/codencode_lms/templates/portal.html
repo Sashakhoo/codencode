@@ -143,6 +143,7 @@ const T = {
   back:['All services','返回服务','Semua perkhidmatan'],
   start:['Get started','立即开始','Mula'],
   select:['Please select','请选择','Sila pilih'],
+  badPhone:['Please enter a valid phone number, with the country code if it is not Malaysian.','请输入有效的电话号码。非马来西亚号码请加上国家区号。','Sila masukkan nombor telefon yang sah, dengan kod negara jika bukan nombor Malaysia.'],
   sending:['Sending…','提交中…','Menghantar…'],
   cont:['Continue','继续','Teruskan'],
   orWa:['You can also WhatsApp us at +60 19-681 1628.','您也可以 WhatsApp +60 19-681 1628 联系我们。','Anda juga boleh WhatsApp +60 19-681 1628.'],
@@ -153,17 +154,15 @@ const tr = k => (Array.isArray(k) ? k : T[k])[lang];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-const COURSES = ['AI for Workplace Productivity','AI for Marketing','AI for Video Creation','AI Agents & Vibe Coding','Python Fundamentals','Cybersecurity','Machine Learning'];
-// Partner classes: offered for sign-up and feedback, not as a corporate topic.
-// Shown in the visitor's language; the English name is what gets saved.
-const EVENING = ['Foon Yew Evening School: AI for Workplace Productivity','宽中夜校：AI 职场','Foon Yew Evening School: AI for Workplace Productivity'];
+// Filled in by the server from standards.py.
+const COURSES = __COURSES__;
 const HRDC_BADGES = `<span class="hrdc-badges">
   <img src="/static/img/hrdcorp-registered-provider.webp" alt="HRD Corp registered training provider" width="52" height="52">
   <img src="/static/img/hrdcorp-claimable.webp" alt="HRD Corp claimable" width="52" height="52"></span>`;
 const LOCATIONS = ['Johor Bahru','Kuala Lumpur','Penang','Ipoh','Online'];
 const RATINGS = [[5,['Excellent','非常好','Cemerlang']],[4,['Good','好','Baik']],[3,['Average','一般','Sederhana']],[2,['Fair','较差','Kurang']],[1,['Poor','差','Lemah']]];
 const options = arr => `<option value="">${tr('select')}</option>` + arr.map(v => `<option>${esc(v)}</option>`).join('');
-const courseOptions = () => options(COURSES) + `<option value="${esc(EVENING[0])}">${esc(tr(EVENING))}</option>`;
+const courseOptions = () => options([]) + COURSES.map(c => `<option value="${esc(c.name)}">${esc(lang === 1 && c.zh || c.name)}</option>`).join('');
 const field = (label, control) => `<div class="field"><label class="form-label">${tr(label)}</label>${control}</div>`;
 const honeypot = `<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`;
 
@@ -211,7 +210,7 @@ const VIEWS = {
       <div id="mycoidRow" hidden>
         ${field(['HRD Corp Employer No. (MyCoID)','HRD Corp 雇主编号 (MyCoID)','No. Majikan HRD Corp (MyCoID)'], `<input class="form-input" name="mycoid" maxlength="40" placeholder="Usually the same as your SSM no.">`)}
       </div>
-      ${field(['Topics','培训主题','Topik'], `<div class="chips">${COURSES.map(t => `<label><input type="checkbox" name="topics" value="${esc(t)}">${esc(t)}</label>`).join('')}</div>`)}
+      ${field(['Topics','培训主题','Topik'], `<div class="chips">${COURSES.filter(c => c.topic).map(c => c.name).map(t => `<label><input type="checkbox" name="topics" value="${esc(t)}">${esc(t)}</label>`).join('')}</div>`)}
       <div class="row">
         ${field(['Delivery','上课方式','Kaedah'], `<select class="form-select" name="mode">${options(['Online (Zoom, live)', 'At our office', 'At Codencode, Johor Bahru'])}</select>`)}
         ${field(['Location (if physical)','上课地点（实体课）','Lokasi (jika fizikal)'], `<select class="form-select" name="location">${options(LOCATIONS.slice(0, 4))}</select>`)}
@@ -334,7 +333,7 @@ function open(key) {
       try {
         const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(toBody(new FormData(f)))});
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.detail || 'Something went wrong.');
+        if (!r.ok) throw new Error(j.code === 'phone' ? tr('badPhone') : j.detail || 'Something went wrong.');
         f.innerHTML = `<div class="notice ok"><i class="fas fa-check-circle"></i> ${tr(okText)}</div>`;
       } catch (err) {
         msg.className = 'notice err'; msg.textContent = err.message + ' ' + tr('orWa');
@@ -355,7 +354,7 @@ $('lang').onchange = e => {
 };
 document.documentElement.lang = ['en','zh','ms'][lang];
 renderHome();
-if (REF) open('register');
+if (REF || new URLSearchParams(location.search).get('form') === 'register') open('register');
 </script>
 </body>
 </html>
