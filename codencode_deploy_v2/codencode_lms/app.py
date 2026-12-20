@@ -3209,6 +3209,27 @@ def reset_admin_password_command(email, password):
     click.echo(f'Password updated for {admin.email}.')
 
 
+@app.cli.command('swap-member-numbers')
+@click.argument('first')
+@click.argument('second')
+def swap_member_numbers_command(first, second):
+    """Swap two members' IDs, for example: swap-member-numbers CCA0001 CCA0052"""
+    found = []
+    for mid in (first, second):
+        digits = re.fullmatch(r'(?:CCA)?(\d{1,6})', mid.strip().upper())
+        m = digits and membership.Membership.query.filter_by(member_number=int(digits[1])).first()
+        if not m:
+            raise click.ClickException(f'No member has the ID {mid}.')
+        found.append(m)
+    a, b = found
+    if a.id == b.id:
+        raise click.ClickException('Those are the same member.')
+    click.echo(f'{a.user.name}: {a.member_id} -> {b.member_id}\n{b.user.name}: {b.member_id} -> {a.member_id}')
+    click.confirm('Swap these two?', abort=True)
+    membership.swap_numbers(a, b)
+    click.echo('Done.')
+
+
 @app.cli.command('reset-certificates')
 def reset_certificates_command():
     """Delete all certificate records. Next issued cert starts at CC-111."""

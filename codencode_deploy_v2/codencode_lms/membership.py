@@ -201,6 +201,21 @@ def issue_memberships(student_ids, tier, founding=False, confirm_flagged=False):
     return issued, skipped
 
 
+def swap_numbers(a, b):
+    """Exchange two members' numbers. QR codes are unaffected: they carry a
+    random token, not the number. Commits once, so it is all or nothing."""
+    na, nb = a.member_number, b.member_number
+    a.member_number = -na            # numbers are unique, so park one first
+    db.session.flush()
+    b.member_number = na
+    db.session.flush()
+    a.member_number = nb
+    for m, old in ((a, na), (b, nb)):
+        db.session.add(MembershipAuditLog(actor_name='Server command', member_id=m.member_id,
+                                          action='number_changed', detail=f'CCA{old:04d} to {m.member_id}'))
+    db.session.commit()
+
+
 # ── Lessons ───────────────────────────────────
 def lesson_summary(student_id):
     """Lesson balances from attendance actually recorded. The course's current

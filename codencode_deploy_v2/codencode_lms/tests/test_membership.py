@@ -264,3 +264,27 @@ def test_existing_pages_still_work(admin, course):
                                certificate_date=date.today() - timedelta(days=1)))
     db.session.commit()
     assert anon.get('/verify/CC-TEST-1').status_code == 200 and anon.get('/verify/NOPE').status_code == 404
+
+
+def test_swap_member_numbers_command(admin, course):
+    a, b, c = (make_user(n, course=course) for n in ('First Person', 'Second Person', 'Third Person'))
+    issue(admin, a, b, c)
+    num = lambda u: Membership.query.filter_by(user_id=u.id).one().member_id
+    tokens = {u.id: token_of(u) for u in (a, b)}
+    run = lambda *args, **kw: app.test_cli_runner().invoke(args=['swap-member-numbers', *args], **kw)
+
+    assert run('CCA0001', 'CCA0003', input='n\n').exit_code == 1
+    assert run('CCA0001', 'CCA0099').exit_code == run('CCA0001', '1').exit_code == 1
+    db.session.expire_all()
+    assert [num(u) for u in (a, b, c)] == ['CCA0001', 'CCA0002', 'CCA0003']
+
+    r = run('CCA0001', 'cca0003', input='y\n')
+    assert r.exit_code == 0 and 'First Person: CCA0001 -> CCA0003' in r.output
+    db.session.expire_all()
+    assert [num(u) for u in (a, b, c)] == ['CCA0003', 'CCA0002', 'CCA0001']
+    assert {u.id: token_of(u) for u in (a, b)} == tokens
+    assert app.test_client().get(f'/membership/verify/{tokens[a.id]}').status_code == 200
+    assert {x.detail for x in MembershipAuditLog.query.filter_by(action='number_changed')} == {
+        'CCA0001 to CCA0003', 'CCA0003 to CCA0001'}
+    d = make_user(course=course)
+    assert issue(admin, d)['issued'][0]['member_id'] == 'CCA0004'

@@ -93,6 +93,7 @@
     'mca.a.suspended': ['Suspended', '暂停会籍', 'Digantung'],
     'mca.a.reactivated': ['Reactivated', '恢复会籍', 'Diaktifkan semula'],
     'mca.a.tier_changed': ['Tier changed', '更改等级', 'Peringkat ditukar'],
+    'mca.a.number_changed': ['Member ID changed', '更改会员编号', 'ID ahli ditukar'],
     'mca.a.qr_replaced': ['QR code replaced', '更换二维码', 'Kod QR diganti'],
     'mca.a.setting_changed': ['Setting changed', '更改设置', 'Tetapan diubah'],
     'mca.a.lessons_confirmed': ['Lessons confirmed', '确认课时', 'Pelajaran disahkan'],

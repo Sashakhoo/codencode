@@ -55,6 +55,9 @@ Phase 2 adds six more the same way: `reward_rules`, `reward_transactions`, `refe
 - Claiming takes the points at once. Rejecting or cancelling gives them back with their original expiry date. Approving creates the voucher code.
 - Using course credit only lowers the balance. Staff still enter the discount on the student's payment.
 
+## Swap two member IDs
+There is no button for this. On the server: `flask --app app swap-member-numbers CCA0001 CCA0052`. It shows both names and asks before changing anything. QR codes keep working; cards already downloaded or printed show the old ID.
+
 ## Deploy
 1. Back up the production database.
 2. Merge and deploy. Nothing changes for students: Member Club starts switched off.
