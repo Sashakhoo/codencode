@@ -55,6 +55,8 @@ from models import (db, to_myt, User, Course, Enrollment, Recording,
                     LessonSlide, MaterialProgress, CalendarEvent)
 import models as _models
 import gcal
+import membership
+import membership_rewards
 
 # ─────────────────────────────────────────────
 # App setup
@@ -833,6 +835,7 @@ def public_register():
     )
     db.session.add(reg)
     db.session.commit()
+    membership_rewards.record_referral(reg, data.get('ref'))
 
     e = {k: html_escape(str(v or '')) for k, v in reg.to_dict().items()}
     detail_lines = ''.join(
@@ -2108,6 +2111,8 @@ def admin_student_detail(uid):
     if request.method == 'DELETE':
         if s.role == 'admin':
             return jsonify({'error': 'Cannot delete admin accounts'}), 403
+        membership_rewards.delete_for_user(uid)
+        membership.delete_for_user(uid)
         Enrollment.query.filter_by(student_id=uid).delete()
         db.session.delete(s)
         db.session.commit()
@@ -2631,6 +2636,7 @@ def admin_set_session(cid):
 def admin_course_detail(cid):
     c = Course.query.get_or_404(cid)
     if request.method == 'DELETE':
+        _models.LessonReconciliation.query.filter_by(course_id=cid).delete()
         Enrollment.query.filter_by(course_id=cid).delete()
         db.session.delete(c)
         db.session.commit()
@@ -7302,8 +7308,23 @@ def seed_course_curriculum_materials():
 # ─────────────────────────────────────────────
 # Init DB & run
 # ─────────────────────────────────────────────
+membership.init_app(app, student_required, admin_required, _csv_safe)
+membership_rewards.init_app(app, student_required, admin_required)
+
 with app.app_context():
-    db.create_all()
+    try:
+        db.create_all()
+    except Exception:
+        # Both gunicorn workers start together, so on the first boot with new
+        # tables one can lose the race to create them. They exist by now.
+        time.sleep(1)
+        db.create_all()
+    try:
+        membership.ensure_defaults()
+        membership_rewards.ensure_defaults()
+    except Exception:      # Member Club must never stop the LMS from starting
+        db.session.rollback()
+        app.logger.exception('Member Club setup failed')
     # Safe column migrations (SQLite doesn't support ALTER TABLE ADD IF NOT EXISTS)
     from sqlalchemy import text, inspect as sa_inspect
     try:

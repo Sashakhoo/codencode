@@ -1518,6 +1518,7 @@
   </style>
   <link rel="stylesheet" href="/static/css/lms-skin.css?v=5" />
   <link rel="stylesheet" href="/static/css/lms-learn.css?v=5" />
+  <link rel="stylesheet" href="/static/css/membership.css?v=2" />
 </head>
 <body>
 
@@ -1632,6 +1633,28 @@
         </button>
         <button class="nav-item" onclick="switchView('certificates')">
           <i class="fas fa-certificate"></i><span data-i18n="certificates">Certificates</span>
+        </button>
+      </div>
+      <!-- Member Club: shown by static/js/membership.js once an admin switches it on -->
+      <div class="sidebar-section" id="mc-nav" hidden>
+        <div class="sidebar-label" data-i18n="mc.membership">Membership</div>
+        <button class="nav-item" onclick="switchView('club')">
+          <i class="fas fa-crown"></i><span data-i18n="mc.club">Member Club</span>
+        </button>
+        <button class="nav-item" onclick="switchView('club-rewards')">
+          <i class="fas fa-gift"></i><span data-i18n="mc.rewards">My Rewards</span>
+        </button>
+        <button class="nav-item" onclick="switchView('club-refer')">
+          <i class="fas fa-user-friends"></i><span data-i18n="mc.refer">Refer &amp; Earn</span>
+        </button>
+        <button class="nav-item" onclick="switchView('club-portfolio')">
+          <i class="fas fa-folder"></i><span data-i18n="mc.portfolio">My Portfolio</span>
+        </button>
+        <button class="nav-item" onclick="switchView('club-events')">
+          <i class="fas fa-calendar-check"></i><span data-i18n="mc.events">Member Events</span>
+        </button>
+        <button class="nav-item" onclick="switchView('club-privileges')">
+          <i class="fas fa-star"></i><span data-i18n="mc.privileges">Exclusive Privileges</span>
         </button>
       </div>
     </div>
@@ -3065,12 +3088,14 @@ async function bootApp() {
   const avatarEl = document.getElementById('user-avatar-initials');
   if (avatarEl) { avatarEl.textContent = initials; if (!isTeacher) avatarEl.classList.add('student'); }
 
+  const firstView = isTeacher ? 't-dashboard' : (window.mcStartView ? await mcStartView() : 'dashboard');
+
   // 3. Show app — everything above succeeded
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').classList.add('visible');
 
   // 4. Load view content — fire-and-forget (switchView has its own internal error handling)
-  switchView(isTeacher ? 't-dashboard' : 'dashboard').catch(() => {});
+  switchView(firstView).catch(() => {});
   loadNotifications().catch(() => {});
 }
 
@@ -3206,7 +3231,7 @@ async function switchView(id) {
     backdrop.classList.remove('active');
   }
 
-  if (VIEW_LOADERS[id] && STATE.courseId) {
+  if (VIEW_LOADERS[id] && (STATE.courseId || id.startsWith('club'))) {
     try { await VIEW_LOADERS[id](); }
     catch(e) { showToast(T('toast.errLoading') + e.message, true); }
   }
@@ -7804,5 +7829,7 @@ VIEW_LOADERS['practice'] = loadPractice;
 VIEW_TITLES['learn']     = 'Materials';
 VIEW_TITLES['practice']  = 'Quiz';
 </script>
+<script src="/static/js/membership.js?v=2"></script>
+<script src="/static/js/membership-rewards.js?v=1"></script>
 </body>
 </html>

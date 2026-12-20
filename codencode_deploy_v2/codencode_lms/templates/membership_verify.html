@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Membership check | codencode.my</title>
+<link rel="icon" href="/favicon.ico?v=co" sizes="any">
+<style>
+@font-face{font-family:Allura;src:url(/static/fonts/Allura-Regular.ttf)}
+@font-face{font-family:MemberSerif;src:url(/static/fonts/LibreBaskerville.ttf)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#F7F4EC;color:#1D2A24;font:15px/1.6 Inter,system-ui,-apple-system,"PingFang SC",sans-serif;padding:32px 18px}
+main{max-width:440px;margin:0 auto;background:#fff;border:1px solid #E6DFCE;border-radius:18px;overflow:hidden}
+.head{background:linear-gradient(150deg,#12402F,#041C13);color:#D4BC89;text-align:center;padding:28px 20px}
+.head div{font:400 40px/1 Allura,cursive}
+.body{padding:26px;display:grid;gap:14px}
+h1{font:400 24px/1.3 MemberSerif,Georgia,serif;margin:0;color:#08271D}
+p{margin:0;color:#5F675F}
+dl{display:grid;grid-template-columns:1fr auto;gap:10px;margin:0;border-top:1px solid #E6DFCE;padding-top:14px}dd{margin:0;font-weight:600;text-align:right}
+a.btn{display:block;text-align:center;background:#08271D;color:#D4BC89;text-decoration:none;font-weight:600;padding:12px;border-radius:12px}
+a.btn:hover{background:#12402F}
+:focus-visible{outline:3px solid #B98F45;outline-offset:2px}
+.langs{display:flex;gap:4px;justify-content:center;margin:18px 0 0}
+.langs button{font:inherit;font-size:13px;background:none;border:1px solid #D9D0BB;border-radius:8px;padding:6px 11px;color:#5F675F;cursor:pointer}
+.langs button[aria-pressed=true]{background:#08271D;color:#D4BC89;border-color:#08271D}
+</style>
+</head>
+<body>
+<main data-state="{{ state }}">
+  <div class="head"><div>Symphony</div>The Seasons Member Club</div>
+  <div class="body">
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    {% if state == 'valid' %}<dl><dt data-t="id"></dt><dd>{{ masked }}</dd><dt data-t="status"></dt><dd data-t="active"></dd></dl>{% endif %}
+    <a class="btn" href="/membership" data-t="login"></a>
+  </div>
+</main>
+<div class="langs" role="group" aria-label="Language"><button type="button">EN</button><button type="button">中文</button><button type="button">BM</button></div>
+<script>
+const T={
+ valid:[['This membership is valid','For privacy, this page only shows whether the card is valid.'],['此会籍有效','为保护隐私，此页面仅显示会员卡是否有效。'],['Keahlian ini sah','Demi privasi, halaman ini hanya memaparkan kesahihan kad.']],
+ inactive:[['This membership is not active','Please contact Codencode Academy.'],['此会籍目前无效','请联系 Codencode Academy。'],['Keahlian ini tidak aktif','Sila hubungi Codencode Academy.']],
+ replaced:[['This QR code has been replaced','Ask the member to open their latest digital card.'],['此二维码已更换','请会员出示最新的数字会员卡。'],['Kod QR ini telah diganti','Minta ahli membuka kad digital terkini.']],
+ unknown:[['This QR code is not recognised','Check that the whole code was scanned, then try again.'],['无法识别此二维码','请确认已完整扫描二维码，然后重试。'],['Kod QR ini tidak dikenali','Pastikan keseluruhan kod diimbas, kemudian cuba lagi.']],
+ id:['Member ID','会员编号','ID Ahli'],status:['Status','状态','Status'],active:['Active','有效','Aktif'],
+ login:['Log in to see my membership','登录查看我的会籍','Log masuk untuk lihat keahlian saya']};
+const state=document.querySelector('main').dataset.state,buttons=[...document.querySelectorAll('.langs button')];
+let lang=0;try{lang=Number(localStorage.getItem('portal_lang'))||0}catch(e){}
+function show(i){lang=i;document.documentElement.lang=['en','zh','ms'][i];
+ document.getElementById('title').textContent=T[state][i][0];document.getElementById('text').textContent=T[state][i][1];
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t][i]);
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',k===i))}
+buttons.forEach((b,i)=>b.onclick=()=>{try{localStorage.setItem('portal_lang',i)}catch(e){}show(i)});
+show(lang);
+</script>
+</body>
+</html>

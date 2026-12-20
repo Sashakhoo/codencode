@@ -1,0 +1,598 @@
+"""
+Member Club phase 2: points, course credit, referrals, rewards and privileges
+=============================================================================
+Two balances, never mixed: points (spent on rewards) and course credit in sen
+(used by an admin against a course fee). Neither can be withdrawn as cash.
+
+Nothing is earned, offered or shown until an admin sets it up and opens it.
+"""
+
+import re
+import secrets
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+from flask import jsonify, request
+from flask_login import current_user
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
+
+import membership as mc
+from membership import _audit, _bad, _digits, _norm
+from models import (db, to_myt, User, Enrollment, Certificate, Registration, Membership, MembershipTier,
+                    RewardRule, RewardTransaction, ReferralCode, Referral, MemberOffer, Redemption)
+
+# enrolment and completion are found automatically; event and achievement are
+# awarded by an admin; referral is paid when an admin approves one.
+RULES = ('enrolment', 'completion', 'referral', 'event', 'achievement')
+AUTO, MANUAL = ('enrolment', 'completion'), ('event', 'achievement')
+CATEGORIES = ('course', 'workshop', 'discount', 'voucher', 'priority', 'activity', 'partner')
+MAX_AMOUNT = 1_000_000
+_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'      # no 0/O or 1/I
+
+
+def _code(n):
+    return ''.join(secrets.choice(_ALPHABET) for _ in range(n))
+
+
+def _today():
+    return to_myt(datetime.utcnow()).date()
+
+
+def _day(dt):
+    return to_myt(dt).strftime('%Y-%m-%d') if dt else None
+
+
+def _is_int(v, low, high):
+    return type(v) is int and low <= v <= high
+
+
+def ensure_defaults():
+    for code in RULES:
+        if db.session.get(RewardRule, code) is None:
+            db.session.add(RewardRule(code=code))
+            mc._commit_ignoring_duplicate()
+
+
+def delete_for_user(user_id):
+    """Called before a student account is deleted."""
+    Redemption.query.filter_by(user_id=user_id).delete()
+    RewardTransaction.query.filter_by(user_id=user_id).delete()
+    Referral.query.filter_by(referrer_id=user_id).delete()
+    ReferralCode.query.filter_by(user_id=user_id).delete()
+    db.session.flush()
+
+
+def _locked(model, **key):
+    """Read a row fresh and hold it until commit, so two clicks can't both act."""
+    return model.query.filter_by(**key).populate_existing().with_for_update().first()
+
+
+# ── Balances ──────────────────────────────────
+def compute_balance(rows, today=None):
+    """(balance, next expiry) from one member's approved rows in one currency.
+    Spending uses up whatever expires soonest, so expiry needs no extra rows."""
+    today = today or _today()
+    lots = []            # [left, expires_on]
+    for r in sorted(rows, key=lambda r: (r.decided_at, r.id)):
+        if r.amount > 0:
+            lots.append([r.amount, r.expires_on or date.max])
+            continue
+        need, on = -r.amount, to_myt(r.decided_at).date()
+        for lot in sorted((l for l in lots if l[1] >= on), key=lambda l: l[1]):
+            take = min(need, lot[0])
+            lot[0] -= take
+            need -= take
+    live = [l for l in lots if l[0] and l[1] >= today]
+    soon = min((l[1] for l in live if l[1] != date.max), default=None)
+    return sum(l[0] for l in live), soon and {
+        'on': soon.isoformat(), 'amount': sum(l[0] for l in live if l[1] == soon)}
+
+
+def balance(user_id, currency):
+    return compute_balance(RewardTransaction.query.filter_by(
+        user_id=user_id, currency=currency, status='approved').all())
+
+
+def _all_balances():
+    rows = defaultdict(list)
+    for r in RewardTransaction.query.filter_by(status='approved'):
+        rows[(r.user_id, r.currency)].append(r)
+    out = defaultdict(lambda: {'points': 0, 'credit': 0})
+    for (uid, currency), rs in rows.items():
+        out[uid][currency] = compute_balance(rs)[0]
+    return out
+
+
+def _approved(user_id, currency, amount, kind, detail, source_key=None, expires_days=0):
+    now = datetime.utcnow()
+    row = RewardTransaction(
+        user_id=user_id, currency=currency, amount=amount, kind=kind, detail=detail[:200], source_key=source_key,
+        status='approved', created_by=current_user.id, created_at=now, decided_by=current_user.id, decided_at=now,
+        expires_on=_today() + timedelta(days=expires_days) if expires_days and amount > 0 else None)
+    db.session.add(row)
+    return row
+
+
+def sync_pending():
+    """Propose points for enrolments and certificates since each rule was
+    switched on. source_key is unique, so nothing is proposed twice."""
+    active = {m.user_id for m in Membership.query.filter_by(status='active')}
+    found = []
+    for rule in RewardRule.query.filter(RewardRule.code.in_(AUTO), RewardRule.is_active.is_(True), RewardRule.points > 0):
+        if rule.code == 'enrolment':
+            rows = [(e.student_id, e.course, e.enrolled_at) for e in Enrollment.query.options(
+                joinedload(Enrollment.course)).filter_by(payment_status='paid')]
+        else:
+            rows = [(c.student_id, c.course, c.issued_at) for c in Certificate.query.options(
+                joinedload(Certificate.course)) if c.is_released]
+        for uid, course, when in rows:
+            if uid in active and course and when and when >= rule.active_since:
+                found.append((f'{rule.code}:{uid}:{course.id}', uid, rule, course.title))
+    known = {k for (k,) in db.session.query(RewardTransaction.source_key).filter(
+        RewardTransaction.kind.in_(AUTO))} if found else set()
+    for key, uid, rule, title in found:
+        if key in known:
+            continue
+        known.add(key)
+        db.session.add(RewardTransaction(user_id=uid, currency='points', amount=rule.points, kind=rule.code,
+                                         detail=title[:200], source_key=key))
+        mc._commit_ignoring_duplicate()
+
+
+def _still_earned(row):
+    """An enrolment may have been cancelled or unpaid since it was proposed."""
+    if row.kind != 'enrolment':
+        return True
+    return Enrollment.query.filter_by(student_id=row.user_id, course_id=int(row.source_key.split(':')[2]),
+                                      payment_status='paid').first() is not None
+
+
+# ── Referrals ─────────────────────────────────
+def referral_code(user_id):
+    row = db.session.get(ReferralCode, user_id)
+    while row is None:
+        db.session.add(ReferralCode(user_id=user_id, code=_code(7)))
+        mc._commit_ignoring_duplicate()      # lost a race or, very rarely, a repeated code
+        row = db.session.get(ReferralCode, user_id)
+    return row.code
+
+
+def record_referral(reg, code):
+    """Called after a public sign-up is saved. Silent about unknown codes, so
+    the form can't be used to test them, and never allowed to fail a sign-up."""
+    try:
+        code = re.sub(r'\W', '', str(code or '')).upper()[:12]
+        settings = mc.get_settings()
+        if not code or not settings['enabled'] or not settings['referrals_open']:
+            return
+        row = ReferralCode.query.filter_by(code=code).first()
+        m = row and Membership.query.filter_by(user_id=row.user_id, status='active').first()
+        if not m or m.user.email.lower() == reg.email.lower():      # own link
+            return
+        db.session.add(Referral(referrer_id=m.user_id, registration_id=reg.id))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def referral_check(r):
+    """What stands between this referral and its reward."""
+    reg = r.registration
+    user = db.session.get(User, reg.user_id) if reg.user_id else None
+    if reg.status == 'cancelled':
+        return 'cancelled'
+    if reg.status != 'enrolled' or not user:
+        return 'waiting'
+    if user.id == r.referrer_id or user.email.lower() == r.referrer.email.lower():
+        return 'self'
+    if user.created_at and user.created_at < reg.submitted_at:
+        return 'existing'                   # already had an account: not a new student
+    if Referral.query.filter(Referral.referred_user_id == user.id, Referral.id != r.id).first():
+        return 'duplicate'
+    if not Enrollment.query.filter_by(student_id=user.id, payment_status='paid').first():
+        return 'unpaid'
+    if _digits(reg.whatsapp) and _digits(reg.whatsapp) == _digits(r.referrer.phone):
+        return 'same_phone'                 # maybe family: a person decides
+    return 'ready'
+
+
+# ── Offers ────────────────────────────────────
+def _open_claims(offer_id=None, user_id=None):
+    q = Redemption.query.filter(Redemption.status.in_(('requested', 'approved', 'used')))
+    if offer_id:
+        q = q.filter_by(offer_id=offer_id)
+    if user_id:
+        q = q.filter_by(user_id=user_id)
+    return q.all()
+
+
+def offer_state(o, m, claims, points):
+    """'available', 'info', or the reason this member can't claim it now."""
+    today = _today()
+    if o.tiers and m.tier.code not in o.tiers.split(','):
+        return 'tier'
+    if o.founding_only and not m.is_founding:
+        return 'founding'
+    if o.starts_on and today < o.starts_on:
+        return 'not_started'
+    if not o.claimable:
+        return 'info'
+    if o.quantity is not None and len(claims) >= o.quantity:
+        return 'sold_out'
+    mine = [c for c in claims if c.user_id == m.user_id
+            and (not o.per_year or to_myt(c.created_at).year == today.year)]
+    if o.per_member is not None and len(mine) >= o.per_member:
+        return 'limit'
+    return 'points' if points < o.points_cost else 'available'
+
+
+def _offer_dict(o, names):
+    return {'id': o.id, 'title': o.title, 'category': o.category, 'description': o.description, 'terms': o.terms,
+            'how_to_use': o.how_to_use, 'points_cost': o.points_cost, 'claimable': o.claimable,
+            'tiers': o.tiers.split(',') if o.tiers else [], 'founding_only': o.founding_only,
+            'tier_names': [names[t] for t in o.tiers.split(',')] if o.tiers else [],
+            'starts_on': o.starts_on and o.starts_on.isoformat(), 'ends_on': o.ends_on and o.ends_on.isoformat()}
+
+
+def _redemption_dict(r):
+    status = 'expired' if r.status == 'approved' and r.expires_on < _today() else r.status
+    return {'id': r.id, 'title': r.title, 'points': r.points, 'status': status, 'on': _day(r.created_at),
+            'voucher': r.voucher_code if r.status in ('approved', 'used') else None,
+            'expires_on': r.expires_on and r.expires_on.isoformat(),
+            'how_to_use': r.offer.how_to_use}
+
+
+def _give_back(r, status):
+    """Close a claim and return its points with their original expiry."""
+    r.status, r.decided_at = status, datetime.utcnow()
+    if r.transaction:
+        r.transaction.status = 'voided'
+
+
+def _entry_dict(t):
+    return {'id': t.id, 'currency': t.currency, 'amount': t.amount, 'status': t.status, 'kind': t.kind,
+            'detail': t.detail, 'on': _day(t.decided_at or t.created_at),
+            'expires_on': t.expires_on and t.expires_on.isoformat()}
+
+
+def _tier_names():
+    return {t.code: t.name for t in MembershipTier.query}
+
+
+def _parse_offer(data):
+    """Validated column values, or an error message."""
+    text = {k: str(data.get(k) or '').strip()[:n] for k, n in
+            (('title', 120), ('description', 2000), ('terms', 4000), ('how_to_use', 2000))}
+    if not text['title']:
+        return None, 'Enter a title'
+    if data.get('category') not in CATEGORIES:
+        return None, 'Choose a category'
+    cost = data.get('points_cost', 0)
+    if not _is_int(cost, 0, MAX_AMOUNT):
+        return None, 'Points must be a whole number, 0 or more'
+    limits = {}
+    for k in ('quantity', 'per_member'):
+        limits[k] = data.get(k)
+        if limits[k] is not None and not _is_int(limits[k], 1, MAX_AMOUNT):
+            return None, 'Limits must be whole numbers, 1 or more'
+    if not _is_int(data.get('voucher_days', 90), 1, 3650):
+        return None, 'Voucher days must be from 1 to 3650'
+    tiers = data.get('tiers') or []
+    if not isinstance(tiers, list) or any(t not in dict(mc.TIERS) for t in tiers):
+        return None, 'Unknown tier'
+    dates = {}
+    for k in ('starts_on', 'ends_on'):
+        try:
+            dates[k] = date.fromisoformat(data[k]) if data.get(k) else None
+        except (ValueError, TypeError):
+            return None, 'Dates must be YYYY-MM-DD'
+    if dates['starts_on'] and dates['ends_on'] and dates['ends_on'] < dates['starts_on']:
+        return None, 'The end date is before the start date'
+    published = data.get('is_published') is True
+    if published and not (text['description'] and text['terms'] and text['how_to_use']):
+        return None, 'Add a description, terms and how to use it before publishing'
+    return {**text, **limits, **dates, 'category': data['category'], 'points_cost': cost,
+            'claimable': cost > 0 or data.get('claimable') is not False,
+            'tiers': ','.join(t for t, _ in mc.TIERS if t in tiers) if len(set(tiers)) < len(mc.TIERS) else '',
+            'founding_only': data.get('founding_only') is True, 'per_year': data.get('per_year') is True,
+            'voucher_days': data.get('voucher_days', 90), 'is_published': published}, None
+
+
+# ── Routes ────────────────────────────────────
+def init_app(app, student_required, admin_required):
+
+    def active_member():
+        return Membership.query.filter_by(user_id=current_user.id, status='active').first() if mc.is_enabled() else None
+
+    # ── Student ──
+    @app.route('/api/membership/rewards')
+    @student_required
+    def api_membership_rewards():
+        m, settings = active_member(), mc.get_settings()
+        out = {'open': {k: bool(m) and settings[f'{k}_open'] for k in ('rewards', 'referrals', 'privileges')}}
+        resp = jsonify(out)
+        if m and any(out['open'].values()):
+            if out['open']['rewards']:
+                sync_pending()
+            uid = current_user.id
+            (points, soon), (credit, credit_soon) = balance(uid, 'points'), balance(uid, 'credit')
+            entries = RewardTransaction.query.filter_by(user_id=uid).order_by(RewardTransaction.id.desc()).all()
+            names, claims = _tier_names(), defaultdict(list)
+            for c in _open_claims():
+                claims[c.offer_id].append(c)
+            offers = []
+            for o in MemberOffer.query.filter_by(is_published=True).order_by(MemberOffer.points_cost, MemberOffer.id):
+                if (o.ends_on and o.ends_on < _today()) or not out['open']['rewards' if o.points_cost else 'privileges']:
+                    continue
+                offers.append({**_offer_dict(o, names), 'state': offer_state(o, m, claims[o.id], points)})
+            out.update(
+                points={'balance': points, 'next_expiry': soon,
+                        'pending': sum(t.amount for t in entries if t.currency == 'points' and t.status == 'pending')},
+                credit={'balance': credit, 'next_expiry': credit_soon},
+                history=[_entry_dict(t) for t in entries[:100]], offers=offers,
+                redemptions=[_redemption_dict(r) for r in Redemption.query.filter_by(user_id=uid)
+                             .order_by(Redemption.id.desc()).limit(100)])
+            if out['open']['referrals']:
+                rule = db.session.get(RewardRule, 'referral')
+                refs = Referral.query.filter_by(referrer_id=uid).order_by(Referral.id.desc()).all()
+                # Dates and status only: a member isn't told who signed up.
+                out['referral'] = {
+                    'link': f'{mc._public_base()}/portal?ref={referral_code(uid)}',
+                    'reward': {'points': rule.points, 'credit_sen': rule.credit_sen} if rule.is_active else None,
+                    'list': [{'on': _day(r.created_at), 'status': r.status} for r in refs]}
+            resp = jsonify(out)
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+
+    @app.route('/api/membership/offers/<int:oid>/claim', methods=['POST'])
+    @student_required
+    def api_membership_claim(oid):
+        # Lock the member, then the offer: claims queue up, so neither the
+        # balance nor the last voucher can be spent twice.
+        m = _locked(Membership, user_id=current_user.id, status='active') if mc.is_enabled() else None
+        o = m and _locked(MemberOffer, id=oid, is_published=True)
+        if not o or not mc.get_settings()['rewards_open' if o.points_cost else 'privileges_open'] \
+                or (o.ends_on and o.ends_on < _today()):
+            db.session.rollback()
+            return _bad('This offer is no longer available', 404)
+        state = offer_state(o, m, _open_claims(oid), balance(m.user_id, 'points')[0])
+        if state != 'available':
+            db.session.rollback()
+            return jsonify({'error': 'You can’t claim this offer right now', 'state': state}), 409
+        r = Redemption(user_id=m.user_id, offer_id=o.id, title=o.title, points=o.points_cost)
+        if o.points_cost:
+            r.transaction = _approved(m.user_id, 'points', -o.points_cost, 'redeem', o.title)
+        db.session.add(r)
+        db.session.commit()
+        return jsonify({'ok': True}), 201
+
+    @app.route('/api/membership/redemptions/<int:rid>/cancel', methods=['POST'])
+    @student_required
+    def api_membership_cancel_claim(rid):
+        r = _locked(Redemption, id=rid, user_id=current_user.id)
+        if not r:
+            return _bad('Not found', 404)
+        if r.status != 'requested':
+            db.session.rollback()
+            return _bad('This request has already been handled', 409)
+        _give_back(r, 'cancelled')
+        db.session.commit()
+        return jsonify({'ok': True})
+
+    # ── Admin ──
+    @app.route('/api/admin/membership/rewards')
+    @admin_required
+    def api_admin_rewards():
+        sync_pending()
+        members = {m.user_id: m for m in Membership.query.options(joinedload(Membership.user))}
+        who = lambda uid: {'student_id': uid, 'name': members[uid].user.name if uid in members else '',
+                           'member_id': members[uid].member_id if uid in members else ''}
+        names, used = _tier_names(), defaultdict(int)
+        for c in _open_claims():
+            used[c.offer_id] += 1
+        rules = {r.code: r.to_dict() for r in RewardRule.query}
+        refs = Referral.query.options(joinedload(Referral.registration), joinedload(Referral.referrer)) \
+            .filter_by(status='pending').order_by(Referral.id).all()
+        return jsonify({
+            'rules': [rules[c] for c in RULES if c in rules],
+            'balances': _all_balances(),
+            'offers': [{**_offer_dict(o, names), 'is_published': o.is_published, 'quantity': o.quantity,
+                        'per_member': o.per_member, 'per_year': o.per_year, 'voucher_days': o.voucher_days,
+                        'claimed': used[o.id]} for o in MemberOffer.query.order_by(MemberOffer.id)],
+            'points': [{**_entry_dict(t), **who(t.user_id)} for t in RewardTransaction.query
+                       .filter_by(status='pending').order_by(RewardTransaction.id)],
+            'claims': [{**_redemption_dict(r), **who(r.user_id)} for r in Redemption.query
+                       .options(joinedload(Redemption.offer))
+                       .filter(Redemption.status.in_(('requested', 'approved'))).order_by(Redemption.id)],
+            'referrals': [{'id': r.id, 'on': _day(r.created_at), 'new_student': r.registration.full_name,
+                           'course': r.registration.course or '', 'check': referral_check(r),
+                           **who(r.referrer_id)} for r in refs],
+        })
+
+    @app.route('/api/admin/membership/rules/<code>', methods=['PUT'])
+    @admin_required
+    def api_admin_reward_rule(code):
+        rule, data = db.session.get(RewardRule, code), request.get_json()
+        if not rule:
+            return _bad('Unknown rule', 404)
+        points, credit, days = data.get('points'), data.get('credit_sen', 0), data.get('expires_days')
+        if not _is_int(points, 0, MAX_AMOUNT) or not _is_int(credit, 0, MAX_AMOUNT) or not _is_int(days, 0, 3650):
+            return _bad('Enter whole numbers, 0 or more')
+        if credit and code != 'referral':
+            return _bad('Only referrals can earn course credit')
+        on = data.get('is_active') is True
+        if on and not points and not credit:
+            return _bad('Enter a reward before turning this on')
+        if on and not rule.is_active:
+            rule.active_since = datetime.utcnow()      # nothing earlier is rewarded
+        rule.points, rule.credit_sen, rule.expires_days, rule.is_active = points, credit, days, on
+        _audit('rule_changed', None, f'{code}: {"on" if on else "off"}, {points} points'
+               + (f', RM {credit / 100:.2f} credit' if credit else '')
+               + (f', expires after {days} days' if days else ''))
+        db.session.commit()
+        return jsonify({'ok': True})
+
+    @app.route('/api/admin/membership/offers', methods=['POST'])
+    @app.route('/api/admin/membership/offers/<int:oid>', methods=['PUT'])
+    @admin_required
+    def api_admin_offer(oid=None):
+        values, error = _parse_offer(request.get_json())
+        if error:
+            return _bad(error)
+        o = db.get_or_404(MemberOffer, oid) if oid else MemberOffer()
+        for k, v in values.items():
+            setattr(o, k, v)
+        db.session.add(o)
+        _audit('offer_changed' if oid else 'offer_added', None,
+               f'{o.title} ({"published" if o.is_published else "draft"}, {o.points_cost} points)')
+        db.session.commit()
+        return jsonify({'ok': True, 'id': o.id}), 200 if oid else 201
+
+    @app.route('/api/admin/membership/points/decide', methods=['POST'])
+    @admin_required
+    def api_admin_points_decide():
+        data = request.get_json()
+        ids, approve = data.get('ids'), data.get('approve')
+        if not isinstance(ids, list) or not 0 < len(ids) <= 500 or not all(type(i) is int for i in ids) \
+                or type(approve) is not bool:
+            return _bad('Select at least one entry')
+        rules = {r.code: r for r in RewardRule.query}
+        done, skipped = 0, 0
+        for tid in sorted(set(ids)):
+            t = _locked(RewardTransaction, id=tid, status='pending')
+            m = t and Membership.query.filter_by(user_id=t.user_id).first()
+            if not m or (approve and (m.status != 'active' or not _still_earned(t))):
+                skipped += 1
+                continue
+            t.status = 'approved' if approve else 'rejected'
+            t.decided_by, t.decided_at = current_user.id, datetime.utcnow()
+            if approve and rules[t.kind].expires_days:
+                t.expires_on = _today() + timedelta(days=rules[t.kind].expires_days)
+            _audit('points_approved' if approve else 'points_rejected', m.member_id,
+                   f'{t.amount} points, {t.kind}: {t.detail}')
+            done += 1
+        db.session.commit()
+        return jsonify({'done': done, 'skipped': skipped})
+
+    @app.route('/api/admin/membership/students/<int:uid>/ledger', methods=['GET', 'POST'])
+    @admin_required
+    def api_admin_ledger(uid):
+        m = _locked(Membership, user_id=uid)
+        if not m:
+            return _bad('Not a member', 404)
+        if request.method == 'POST':
+            data = request.get_json()
+            currency, kind, amount = data.get('currency'), data.get('kind'), data.get('amount')
+            detail = str(data.get('detail') or '').strip()[:150]
+            if currency not in ('points', 'credit') or kind not in MANUAL + ('adjust', 'use') \
+                    or (kind in MANUAL and currency != 'points') or (kind == 'use' and currency != 'credit'):
+                return _bad('Choose what to change')
+            if not _is_int(amount, -MAX_AMOUNT, MAX_AMOUNT) or not amount \
+                    or (kind in MANUAL and amount < 0) or (kind == 'use' and amount > 0):
+                return _bad('Enter a whole number')
+            if not detail:
+                return _bad('Enter a reason')
+            if m.status != 'active' and amount > 0:
+                return _bad('This membership is suspended')
+            if amount < 0 and balance(uid, currency)[0] + amount < 0:
+                return _bad('That is more than the member’s balance', 409)
+            rule = db.session.get(RewardRule, kind) if kind in MANUAL else None
+            _approved(uid, currency, amount, kind, detail,
+                      source_key=f'{kind}:{uid}:{_norm(detail)}' if rule else None,
+                      expires_days=rule.expires_days if rule else 0)
+            shown = f'{amount:+d} points' if currency == 'points' else f'{"+" if amount > 0 else "-"}RM {abs(amount) / 100:.2f} credit'
+            _audit('balance_changed', m.member_id, f'{shown}, {kind}: {detail}')
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                return _bad('This member was already rewarded for that', 409)
+        rows = RewardTransaction.query.filter_by(user_id=uid).order_by(RewardTransaction.id.desc()).limit(100)
+        return jsonify({'name': m.user.name, 'points': balance(uid, 'points')[0], 'credit': balance(uid, 'credit')[0],
+                        'history': [_entry_dict(t) for t in rows]})
+
+    @app.route('/api/admin/membership/referrals/<int:rid>', methods=['POST'])
+    @admin_required
+    def api_admin_referral(rid):
+        data = request.get_json()
+        r = _locked(Referral, id=rid, status='pending')
+        if not r:
+            return _bad('This referral has already been handled', 409)
+        m = Membership.query.filter_by(user_id=r.referrer_id).first()
+        r.decided_by, r.decided_at = current_user.id, datetime.utcnow()
+        if data.get('approve') is not True:
+            r.status = 'rejected'
+            _audit('referral_rejected', m and m.member_id, f'Referral {r.id}')
+            db.session.commit()
+            return jsonify({'ok': True})
+        check, rule = referral_check(r), db.session.get(RewardRule, 'referral')
+        error = None
+        if not m or m.status != 'active':
+            error = 'The referring member is not active'
+        elif not rule.is_active:
+            error = 'Set the referral reward and turn it on first'
+        elif check != 'ready' and not (check == 'same_phone' and data.get('confirm_flagged') is True):
+            error = 'This referral can’t be approved yet'
+        if error:
+            db.session.rollback()
+            return jsonify({'error': error, 'check': check}), 409
+        r.status, r.referred_user_id = 'approved', r.registration.user_id
+        for currency, amount in (('points', rule.points), ('credit', rule.credit_sen)):
+            if amount:
+                _approved(r.referrer_id, currency, amount, 'referral', '', f'referral:{r.id}:{currency}',
+                          rule.expires_days)
+        _audit('referral_approved', m.member_id, f'Referral {r.id}: {rule.points} points, RM {rule.credit_sen / 100:.2f} credit'
+               + (', same phone confirmed' if check == 'same_phone' else ''))
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return _bad('This new student was already rewarded', 409)
+        return jsonify({'ok': True})
+
+    @app.route('/api/admin/membership/claims/<int:rid>', methods=['POST'])
+    @admin_required
+    def api_admin_claim(rid):
+        action = request.get_json().get('action')
+        r = _locked(Redemption, id=rid)
+        if not r:
+            return _bad('Not found', 404)
+        m = Membership.query.filter_by(user_id=r.user_id).first()
+        allowed = {'approve': ('requested',), 'reject': ('requested', 'approved'), 'use': ('approved',)}
+        if action not in allowed:
+            return _bad('Unknown action')
+        error = None
+        if r.status not in allowed[action]:
+            error = 'This request has already been handled'
+        elif action != 'reject' and (not m or m.status != 'active'):
+            error = 'This membership is not active'
+        elif action == 'use' and r.expires_on < _today():
+            error = 'This voucher has expired'
+        if error:
+            db.session.rollback()
+            return _bad(error, 409)
+        if action == 'approve':
+            r.status, r.decided_at = 'approved', datetime.utcnow()
+            r.voucher_code = f'CC-{_code(4)}-{_code(4)}'
+            r.expires_on = _today() + timedelta(days=r.offer.voucher_days)
+        elif action == 'use':
+            r.status, r.used_at = 'used', datetime.utcnow()
+        else:
+            _give_back(r, 'rejected')
+        _audit({'approve': 'claim_approved', 'use': 'voucher_used', 'reject': 'claim_rejected'}[action],
+               m and m.member_id, r.title)
+        db.session.commit()
+        return jsonify(_redemption_dict(r))
+
+    @app.route('/api/admin/membership/voucher')
+    @admin_required
+    def api_admin_voucher():
+        code = re.sub(r'[^0-9A-Z]', '', request.args.get('code', '').upper())
+        code = f'{code[:2]}-{code[2:6]}-{code[6:]}'
+        r = Redemption.query.filter_by(voucher_code=code).first()
+        if not r:
+            return _bad('No voucher has that code', 404)
+        m = Membership.query.filter_by(user_id=r.user_id).first()
+        return jsonify({**_redemption_dict(r),
+                        'name': r.user.name, 'member_id': m.member_id if m else ''})
