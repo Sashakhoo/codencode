@@ -15,6 +15,10 @@
     'mca.courses': ['Courses', '课程', 'Kursus'],
     'mca.id': ['Member ID', '会员编号', 'ID ahli'],
     'mca.tier': ['Tier', '等级', 'Peringkat'],
+    'mca.founding': ['Founding Member', '创始会员', 'Ahli Pengasas'],
+    'mca.foundingText': ['A permanent mark, kept through tier changes.', '永久身份标识，更改等级后仍会保留。', 'Pengiktirafan kekal, dikekalkan walaupun peringkat berubah.'],
+    'mca.a.founding_added': ['Made Founding Member', '设为创始会员', 'Dijadikan Ahli Pengasas'],
+    'mca.a.founding_removed': ['Founding Member removed', '取消创始会员', 'Ahli Pengasas dibuang'],
     'mca.status': ['Status', '状态', 'Status'],
     'mca.since': ['Since', '入会', 'Sejak'],
     'mca.actions': ['Actions', '操作', 'Tindakan'],
@@ -74,10 +78,6 @@
     'mca.s.require_paidText': ['When off, any enrolled student can be issued a card.', '关闭时，所有已报名学员均可获发会员卡。', 'Jika dimatikan, mana-mana pelajar berdaftar boleh menerima kad.'],
     'mca.s.missed_uses_lesson': ['A missed lesson uses up a lesson', '缺席也扣除课时', 'Pelajaran terlepas turut ditolak'],
     'mca.s.missed_uses_lessonText': ['Applies to lessons marked absent. Cancelled classes never use a lesson.', '适用于登记为缺席的课程。已取消的课程不会扣除课时。', 'Untuk pelajaran yang ditanda tidak hadir. Kelas yang dibatalkan tidak ditolak.'],
-    'mca.tiers': ['Tiers', '会员等级', 'Peringkat'],
-    'mca.default': ['Default', '默认', 'Lalai'],
-    'mca.newTier': ['New tier name', '新等级名称', 'Nama peringkat baharu'],
-    'mca.addTier': ['Add tier', '添加等级', 'Tambah peringkat'],
     'mca.noLog': ['Nothing recorded yet.', '暂无记录。', 'Belum ada rekod.'],
     'mca.when': ['When', '时间', 'Masa'],
     'mca.who': ['By', '操作人', 'Oleh'],
@@ -87,7 +87,6 @@
     'mca.a.suspended': ['Suspended', '暂停会籍', 'Digantung'],
     'mca.a.reactivated': ['Reactivated', '恢复会籍', 'Diaktifkan semula'],
     'mca.a.tier_changed': ['Tier changed', '更改等级', 'Peringkat ditukar'],
-    'mca.a.tier_added': ['Tier added', '添加等级', 'Peringkat ditambah'],
     'mca.a.qr_replaced': ['QR code replaced', '更换二维码', 'Kod QR diganti'],
     'mca.a.setting_changed': ['Setting changed', '更改设置', 'Tetapan diubah'],
     'mca.a.lessons_confirmed': ['Lessons confirmed', '确认课时', 'Pelajaran disahkan'],
@@ -122,6 +121,7 @@
     return D.members.filter(m => !q || `${m.name} ${m.email} ${m.member_id}`.toLowerCase().includes(q)).map(m => `<tr>
       <td><b>${e(m.name)}</b><div class="mca-mut">${e(m.email)}</div></td><td>${e(m.member_id)}</td>
       <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this.value)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select></td>
+      <td><input type="checkbox" aria-label="${T('mca.founding')}: ${e(m.name)}" ${m.founding ? 'checked' : ''} onchange="mca.founding(${m.id}, this.checked)"></td>
       <td>${m.status === 'active' ? tag(T('mca.active')) : tag(T('mca.suspended'), 'red')}</td><td>${e(m.since)}</td>
       <td><div class="mca-row">${btn(T('mca.lessons'), `mca.lessons(${m.student_id})`)}${btn(T('mca.newQr'), `mca.qr(${m.id})`)}${m.status === 'active' ? btn(T('mca.suspend'), `mca.suspend(${m.id})`) : btn(T('mca.reactivate'), `mca.reactivate(${m.id})`)}</div></td></tr>`).join('');
   }
@@ -148,12 +148,10 @@
           <td><b>${e(c.name)}</b><div class="mca-mut">${e(c.email)}</div></td><td>${c.courses.map(e).join('<br>')}</td><td>${verdict(c)}</td>
           <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || c.reasons[0] === 'shared_phone') ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
     },
-    settings: () => `<div class="card mca-pad">${Object.keys(D.settings).map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>
-      <div class="card mca-pad"><h3>${T('mca.tiers')}</h3><ul class="mca-tiers">${D.tiers.map(t => `<li>${e(t.name)} ${t.is_default ? tag(T('mca.default'), 'grey') : ''}</li>`).join('')}</ul>
-      <form class="mca-row" onsubmit="event.preventDefault();mca.addTier(this)"><input class="form-input" name="name" maxlength="60" required placeholder="${T('mca.newTier')}" aria-label="${T('mca.newTier')}"><button class="btn btn-secondary btn-sm">${T('mca.addTier')}</button></form></div>`,
+    settings: () => `<div class="card mca-pad">${Object.keys(D.settings).map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>`,
     log: () => table([T('mca.when'), T('mca.who'), T('mca.what'), T('mca.id'), T('mca.detail')], D.audit.map(a => `<tr><td class="mca-mut">${e(a.created_at)}</td><td>${e(a.actor)}</td><td>${T('mca.a.' + a.action)}</td><td>${e(a.member_id)}</td><td class="mca-mut">${e(a.detail)}</td></tr>`).join(''), T('mca.noLog')),
   };
-  const membersTable = () => table([T('mca.member'), T('mca.id'), T('mca.tier'), T('mca.status'), T('mca.since'), T('mca.actions')], memberRows(), T(D.members.length ? 'mca.noMatch' : 'mca.noMembers'));
+  const membersTable = () => table([T('mca.member'), T('mca.id'), T('mca.tier'), T('mca.founding'), T('mca.status'), T('mca.since'), T('mca.actions')], memberRows(), T(D.members.length ? 'mca.noMatch' : 'mca.noMembers'));
 
   // Small confirm/edit dialog. onOk may throw; the message then shows inside it.
   function ask({title, text = '', body = '', ok, onOk}) {
@@ -183,15 +181,20 @@
     await load();
   }
 
+  const issueFields = () => `<label>${T('mca.tier')}<select class="form-select" name="tier">${D.tiers.map(t => `<option value="${t.id}">${e(t.name)}</option>`).join('')}</select></label>
+    <label class="mca-set"><input type="checkbox" name="founding"><span><b>${T('mca.founding')}</b><span class="mca-mut">${T('mca.foundingText')}</span></span></label>`;
+  const chosen = f => ({tier_id: +f.elements.tier.value, founding: f.elements.founding.checked});
+
   window.mca = {
     tab: t => { tab = t; render(); },
     search: v => { query = v; $('mca-members').innerHTML = membersTable(); },
     pick: (id, on) => { on ? picked.add(id) : picked.delete(id); render(); },
     all: on => { picked = new Set(on ? D.candidates.filter(c => c.verdict === 'ready').map(c => c.student_id) : []); render(); },
     showMembers: on => { showMembers = on; render(); },
-    issue: () => ask({title: T('mca.qIssue', {n: picked.size}), text: T('mca.qIssueText'), ok: T(picked.size === 1 ? 'mca.issue1' : 'mca.issueN', {n: picked.size}), onOk: () => issue([...picked])}),
-    anyway: id => ask({title: T('mca.qAnyway', {name: V(D.candidates.find(c => c.student_id === id).name)}), text: T('mca.qAnywayText'), ok: T('mca.issue1'), onOk: () => issue([id], {confirm_flagged: true})}),
+    issue: () => ask({title: T('mca.qIssue', {n: picked.size}), text: T('mca.qIssueText'), ok: T(picked.size === 1 ? 'mca.issue1' : 'mca.issueN', {n: picked.size}), body: issueFields(), onOk: f => issue([...picked], chosen(f))}),
+    anyway: id => ask({title: T('mca.qAnyway', {name: V(D.candidates.find(c => c.student_id === id).name)}), text: T('mca.qAnywayText'), ok: T('mca.issue1'), body: issueFields(), onOk: f => issue([id], {...chosen(f), confirm_flagged: true})}),
     tier: (id, v) => act(() => PUT(`/api/admin/membership/${id}`, {tier_id: +v})),
+    founding: (id, on) => act(() => PUT(`/api/admin/membership/${id}`, {founding: on})),
     reactivate: id => act(() => PUT(`/api/admin/membership/${id}`, {status: 'active'})),
     suspend: id => ask({title: T('mca.qSuspend', {name: V(member(id).name)}), text: T('mca.qSuspendText'), ok: T('mca.suspend'),
       body: `<label>${T('mca.reason')}<input class="form-input" name="reason" maxlength="300"></label>`,
@@ -199,7 +202,6 @@
     qr: id => ask({title: T('mca.qQr', {name: V(member(id).name)}), text: T('mca.qQrText'), ok: T('mca.newQr'),
       onOk: async () => { await POST(`/api/admin/membership/${id}/qr`, {}); toast(T('mca.qrDone')); await load(); }}),
     set: async (k, box) => { box.disabled = true; await act(() => PUT('/api/admin/membership/settings', {[k]: box.checked})); },
-    addTier: f => act(() => POST('/api/admin/membership/tiers', {name: f.elements.name.value})),
     lessons: async uid => {
       let r;
       try { r = await GET(`/api/admin/membership/students/${uid}/lessons`); } catch (err) { toast(e(err.message), true); return; }

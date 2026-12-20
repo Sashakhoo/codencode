@@ -1,6 +1,6 @@
 """
-Member Club (The Symphony Member Experience)
-============================================
+The Seasons Member Club (Symphony Member Experience)
+====================================================
 Membership cards, QR checks and lesson balances on top of the existing LMS
 users, enrolments, attendance and certificates. Nothing here copies that data.
 
@@ -33,6 +33,13 @@ from models import (db, to_myt, User, Course, Enrollment, Attendance, Certificat
 # missed_uses_lesson: a lesson marked absent also comes off the remaining count
 BOOL_SETTINGS = {'enabled': False, 'require_paid': False, 'missed_uses_lesson': False}
 _LAST_NUMBER = 'last_member_number'
+
+# Lowest to highest. New members start on the first one.
+TIERS = (('classic', 'Classic'), ('premium', 'Premium'), ('elite', 'Elite'))
+# Printed card: lighter corner, darker corner. Keep in step with membership.css.
+CARD_COLOURS = {'classic': ('#0F4530', '#041C13'), 'premium': ('#1D3557', '#0E1B2E'),
+                'elite': ('#262626', '#0D0D0D')}
+CARD_GOLD = '#D4BC89'
 _MAX_ISSUE = 500
 
 
@@ -45,10 +52,10 @@ def ensure_defaults():
         if db.session.get(MembershipSetting, row.key) is None:
             db.session.add(row)
             _commit_ignoring_duplicate()
-    if MembershipTier.query.first() is None:
-        db.session.add(MembershipTier(name='Symphony', is_default=True,
-                                      description='The Symphony Member Experience'))
-        _commit_ignoring_duplicate()
+    for code, name in TIERS:
+        if MembershipTier.query.filter_by(code=code).first() is None:
+            db.session.add(MembershipTier(code=code, name=name))
+            _commit_ignoring_duplicate()
 
 
 def _commit_ignoring_duplicate():
@@ -73,8 +80,7 @@ def _audit(action, member_id=None, detail=''):
 
 
 def _default_tier():
-    return (MembershipTier.query.filter_by(is_default=True, is_active=True).first()
-            or MembershipTier.query.filter_by(is_active=True).order_by(MembershipTier.id).first())
+    return MembershipTier.query.filter_by(code=TIERS[0][0]).one()
 
 
 def delete_for_user(user_id):
@@ -159,7 +165,7 @@ def build_candidates():
     return out
 
 
-def issue_memberships(student_ids, tier, confirm_flagged=False):
+def issue_memberships(student_ids, tier, founding=False, confirm_flagged=False):
     """Create memberships for the given students, skipping anyone who already has
     one. Commits once, so a failure issues nothing. Numbers are never reused."""
     # Locking this row makes concurrent issues queue up (Postgres). On SQLite
@@ -180,10 +186,12 @@ def issue_memberships(student_ids, tier, confirm_flagged=False):
             continue
         number += 1
         m = Membership(user_id=c['student_id'], member_number=number, status='active',
-                       tier_id=tier.id if tier else None, joined_on=today, issued_by=current_user.id)
+                       tier_id=tier.id, is_founding=founding, joined_on=today, issued_by=current_user.id)
         m.cards.append(MembershipCard(version=1, token=secrets.token_urlsafe(16)))
         db.session.add(m)
-        _audit('issued', m.member_id, 'Confirmed after a flag' if c['verdict'] != 'ready' else '')
+        _audit('issued', m.member_id, ', '.join(filter(None, (
+            tier.name, 'Founding Member' if founding else '',
+            'confirmed after a flag' if c['verdict'] != 'ready' else ''))))
         issued.append({'student_id': c['student_id'], 'name': c['name'], 'member_id': m.member_id})
     skipped += [{'student_id': s, 'name': '', 'verdict': 'not_enrolled'} for s in student_ids if s not in info]
     counter.value = str(number)
@@ -293,7 +301,8 @@ def _card_pdf(m, static_folder):
     c = pdf_canvas.Canvas(buf, pagesize=A4)
     c.setTitle(f'Codencode Academy Member Club {m.member_id}')
     W, H = 81 * mm, 54 * mm            # fits a standard card wallet
-    gold, rule = HexColor('#E5C993'), HexColor('#D4B77C')
+    gold = HexColor(CARD_GOLD)
+    light, dark = (HexColor(h) for h in CARD_COLOURS[m.tier.code])
 
     def text(s, x, y, size, font='McSans', align='left', spacing=0):
         """x, y in card percent from the top left; size in percent of card width."""
@@ -313,9 +322,9 @@ def _card_pdf(m, static_folder):
         clip = c.beginPath()
         clip.roundRect(0, 0, W, H, 4 * mm)
         c.clipPath(clip, stroke=0, fill=0)
-        c.linearGradient(0, H, W * .7, 0, (HexColor('#0F4530'), HexColor('#041C13')), extend=True)
+        c.linearGradient(0, H, W * .7, 0, (light, dark), extend=True)
         c.setFillColor(gold)
-        c.setStrokeColor(rule)
+        c.setStrokeColor(gold)
 
     left = (A4[0] - 2 * W - 6 * mm) / 2
     face(left)
@@ -338,6 +347,9 @@ def _card_pdf(m, static_folder):
     while size > 1.6 and pdfmetrics.stringWidth(name, name_font, size * W / 100) > W * .55:
         size -= .1
     text(name, 7, 92, size, name_font)
+    if m.is_founding:
+        text('FOUNDING MEMBER', 7, 86, 2.2, spacing=.14)
+    text(m.tier.name.upper(), 93, 86, 2.2, align='right', spacing=.14)
     text(f'Member since {m.joined_on:%b %Y}', 93, 92, 2.3, align='right')
     c.restoreState()
 
@@ -369,7 +381,7 @@ def _card_pdf(m, static_folder):
         for x, on in enumerate(row):
             if on:
                 path.rect(qx + pad + x * cell, qy + q - pad - (y + 1) * cell, cell, cell)
-    c.setFillColor(HexColor('#041C13'))
+    c.setFillColor(HexColor('#0D0D0D'))
     c.drawPath(path, stroke=0, fill=1)
     c.restoreState()
     c.showPage()
@@ -380,8 +392,8 @@ def _card_pdf(m, static_folder):
 
 # ── Routes ────────────────────────────────────
 def _member_dict(m):
-    return {'member_id': m.member_id, 'status': m.status, 'tier': m.tier.name if m.tier else '',
-            'since': m.joined_on.strftime('%Y-%m')}
+    return {'member_id': m.member_id, 'status': m.status, 'tier': m.tier.name, 'tier_code': m.tier.code,
+            'founding': m.is_founding, 'since': m.joined_on.strftime('%Y-%m')}
 
 
 def _bad(message, code=400):
@@ -485,13 +497,13 @@ def init_app(app, student_required, admin_required, csv_safe):
         if len(ids) > _MAX_ISSUE:
             return _bad(f'Issue at most {_MAX_ISSUE} cards at a time')
         tier = db.session.get(MembershipTier, data['tier_id']) if data.get('tier_id') else _default_tier()
-        if data.get('tier_id') and (not tier or not tier.is_active):
+        if not tier:
             return _bad('Unknown tier')
         confirm = data.get('confirm_flagged') is True
         if confirm and len(ids) > 1:
             return _bad('Confirm flagged students one at a time')
         try:
-            issued, skipped = issue_memberships(set(ids), tier, confirm)
+            issued, skipped = issue_memberships(set(ids), tier, data.get('founding') is True, confirm)
         except IntegrityError:
             db.session.rollback()
             return _bad('Another admin issued cards at the same time. Refresh and try again.', 409)
@@ -507,14 +519,19 @@ def init_app(app, student_required, admin_required, csv_safe):
         tier = None
         if 'tier_id' in data:
             tier = db.session.get(MembershipTier, data['tier_id'] or 0)
-            if not tier or not tier.is_active:
+            if not tier:
                 return _bad('Unknown tier')
+        if 'founding' in data and type(data['founding']) is not bool:
+            return _bad('founding must be true or false')
+        if data.get('founding', m.is_founding) != m.is_founding:
+            m.is_founding = data['founding']
+            _audit('founding_added' if m.is_founding else 'founding_removed', m.member_id)
         if data.get('status', m.status) != m.status:
             m.status = data['status']
             _audit('suspended' if m.status == 'suspended' else 'reactivated', m.member_id,
                    str(data.get('reason') or ''))
         if tier and tier.id != m.tier_id:
-            _audit('tier_changed', m.member_id, f'{m.tier.name if m.tier else "None"} to {tier.name}')
+            _audit('tier_changed', m.member_id, f'{m.tier.name} to {tier.name}')
             m.tier_id = tier.id
         db.session.commit()
         return jsonify({'ok': True})
@@ -552,19 +569,6 @@ def init_app(app, student_required, admin_required, csv_safe):
         db.session.commit()
         return jsonify({'settings': get_settings()})
 
-    @app.route('/api/admin/membership/tiers', methods=['POST'])
-    @admin_required
-    def api_admin_membership_add_tier():
-        name = str(request.get_json().get('name') or '').strip()[:60]
-        if not name:
-            return _bad('Enter a tier name')
-        if any(_norm(t.name) == _norm(name) for t in MembershipTier.query):
-            return _bad('That tier already exists', 409)
-        db.session.add(MembershipTier(name=name))
-        _audit('tier_added', None, name)
-        db.session.commit()
-        return jsonify({'ok': True}), 201
-
     @app.route('/api/admin/membership/students/<int:uid>/lessons', methods=['GET', 'POST'])
     @admin_required
     def api_admin_membership_lessons(uid):
@@ -594,10 +598,10 @@ def init_app(app, student_required, admin_required, csv_safe):
     def api_admin_membership_export():
         out = io.StringIO()
         w = csv.writer(out)
-        w.writerow(['Member ID', 'Name', 'Email', 'Status', 'Tier', 'Member since'])
+        w.writerow(['Member ID', 'Name', 'Email', 'Status', 'Tier', 'Founding Member', 'Member since'])
         for m in Membership.query.options(joinedload(Membership.user)).order_by(Membership.member_number):
             w.writerow([csv_safe(v) for v in (m.member_id, m.user.name, m.user.email, m.status,
-                                              m.tier.name if m.tier else '', m.joined_on.isoformat())])
+                                              m.tier.name, 'Yes' if m.is_founding else '', m.joined_on.isoformat())])
         _audit('exported', None, 'Member list (CSV)')
         db.session.commit()
         return Response('\ufeff' + out.getvalue(), mimetype='text/csv',

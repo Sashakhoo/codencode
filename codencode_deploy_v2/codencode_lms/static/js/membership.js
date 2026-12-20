@@ -21,6 +21,7 @@
     'mc.suspended': ['Suspended', '已暂停', 'Digantung'],
     'mc.id': ['Member ID', '会员编号', 'ID Ahli'],
     'mc.tier': ['Tier', '会员等级', 'Peringkat'],
+    'mc.founding': ['Founding Member', '创始会员', 'Ahli Pengasas'],
     'mc.since': ['Member since', '入会日期', 'Ahli sejak'],
     'mc.flip': ['Flip card', '翻转', 'Balikkan'],
     'mc.flipLabel': ['Flip membership card', '翻转会员卡', 'Balikkan kad keahlian'],
@@ -69,12 +70,12 @@
     return `Member since ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo - 1]} ${y}`;
   };
   function faces(m) {
-    return `<span class="mc-face"><span class="mc-f1">THE\nSEASONS\nMEMBER CLUB</span><span class="mc-f1u"></span><span class="mc-f2">ESTD 2026</span><span class="mc-f3">Codencode</span><span class="mc-f4 mc-c">Academy</span><span class="mc-f5l"></span><span class="mc-f5 mc-c">MEMBER CLUB</span><span class="mc-f5r"></span><span class="mc-f6">${esc(ME.name)}</span><span class="mc-f7">${cardSince(m)}</span></span>
+    return `<span class="mc-face"><span class="mc-f1">THE\nSEASONS\nMEMBER CLUB</span><span class="mc-f1u"></span><span class="mc-f2">ESTD 2026</span><span class="mc-f3">Codencode</span><span class="mc-f4 mc-c">Academy</span><span class="mc-f5l"></span><span class="mc-f5 mc-c">MEMBER CLUB</span><span class="mc-f5r"></span><span class="mc-f6">${esc(ME.name)}</span><span class="mc-f7">${cardSince(m)}</span>${m.founding ? '<span class="mc-f8">FOUNDING MEMBER</span>' : ''}<span class="mc-f9">${esc(m.tier.toUpperCase())}</span></span>
       <span class="mc-face b"><span class="mc-b1">CODENCODE ACADEMY</span><span class="mc-b2">MEMBER CLUB</span><svg class="mc-b3" viewBox="0 0 24 14" fill="none" stroke="currentColor" aria-hidden="true"><path d="${CODE}"/></svg><span class="mc-b4 mc-c">Symphony</span><span class="mc-b5 mc-c">MEMBER EXPERIENCE</span>
       <span class="mc-b6">${PERKS.map(p => `<div>${I(p[0])}<span>${p[1]}</span></div>`).join('')}</span><span class="mc-b7"></span><span class="mc-b8">MEMBER ID</span><span class="mc-b9">${esc(m.member_id)}</span>
       ${m.qr ? `<span class="mc-b10"><svg viewBox="0 0 ${m.qr.size} ${m.qr.size}" shape-rendering="crispEdges" role="img" aria-label="QR"><path d="${m.qr.path}"/></svg></span>` : ''}</span>`;
   }
-  const card = (m, id, back) => `<div class="mc-flip${back ? ' back' : ''}${m.status === 'active' ? '' : ' off'}" id="${id}"><button type="button" class="mc-body" onclick="mcFlip('${id}')" aria-label="${T('mc.flipLabel')}">${faces(m)}</button></div>`;
+  const card = (m, id, back) => `<div class="mc-flip mc-${m.tier_code}${back ? ' back' : ''}${m.status === 'active' ? '' : ' off'}" id="${id}"><button type="button" class="mc-body" onclick="mcFlip('${id}')" aria-label="${T('mc.flipLabel')}">${faces(m)}</button></div>`;
 
   const locale = () => ({zh: 'zh-CN', bm: 'ms-MY'}[window.LANG] || 'en-MY');
   const tag = s => `<span class="mc-tag ${s}">${T('mc.' + s)}</span>`;
@@ -89,8 +90,8 @@
     const m = ME.member;
     if (!m) return `<div class="mc-empty">${I('crown')}<h2>${T('mc.notMember')}</h2><p>${T('mc.notMemberText')}</p><a class="mc-btn solid" href="${WHATSAPP}" target="_blank" rel="noopener">${T('mc.contact')}</a></div>`;
     const on = m.status === 'active', since = new Date(m.since + '-01T00:00').toLocaleDateString(locale(), {year: 'numeric', month: 'long'});
-    const hero = `<div class="mc-hero"><div>${card(m, 'mc-card')}<div class="mc-row mid" style="margin-top:18px"><button type="button" class="mc-btn" onclick="mcFlip('mc-card')">${I('flip')}${T('mc.flip')}</button>${on ? `<button type="button" class="mc-btn" onclick="mcFull()">${I('expand')}${T('mc.full')}</button>` : ''}</div></div>
-      <div><div class="mc-sy">Symphony</div><h2>${T('mc.welcome', {name: () => esc(ME.name.split(' ')[0])})}</h2><dl class="mc-facts"><dt>${T('mc.status')}</dt><dd><span class="mc-dot${on ? '' : ' off'}"></span>${T('mc.' + (on ? 'active' : 'suspended'))}</dd><dt>${T('mc.id')}</dt><dd>${esc(m.member_id)}</dd>${m.tier ? `<dt>${T('mc.tier')}</dt><dd>${esc(m.tier)}</dd>` : ''}<dt>${T('mc.since')}</dt><dd>${since}</dd></dl>
+    const hero = `<div class="mc-hero mc-${m.tier_code}"><div>${card(m, 'mc-card')}<div class="mc-row mid" style="margin-top:18px"><button type="button" class="mc-btn" onclick="mcFlip('mc-card')">${I('flip')}${T('mc.flip')}</button>${on ? `<button type="button" class="mc-btn" onclick="mcFull()">${I('expand')}${T('mc.full')}</button>` : ''}</div></div>
+      <div><div class="mc-sy">Symphony</div><h2>${T('mc.welcome', {name: () => esc(ME.name.split(' ')[0])})}</h2><dl class="mc-facts"><dt>${T('mc.status')}</dt><dd><span class="mc-dot${on ? '' : ' off'}"></span>${T('mc.' + (on ? 'active' : 'suspended'))}</dd><dt>${T('mc.id')}</dt><dd>${esc(m.member_id)}</dd><dt>${T('mc.tier')}</dt><dd>${esc(m.tier)}${m.founding ? ` <span class="mc-found">${T('mc.founding')}</span>` : ''}</dd><dt>${T('mc.since')}</dt><dd>${since}</dd></dl>
       ${on ? `<div class="mc-row"><button type="button" class="mc-btn solid" onclick="mcPng(this)">${I('dl')}${T('mc.png')}</button><a class="mc-btn" href="/api/membership/me/card.pdf">${I('dl')}${T('mc.pdf')}</a></div>` : ''}</div></div>`;
     if (!on) return hero + `<div class="mc-in"><div class="mc-note">${T('mc.suspendedText')}</div></div>`;
     const cs = ME.courses, sum = k => cs.reduce((n, c) => n + c[k], 0);
@@ -127,7 +128,7 @@
   window.mcFlip = id => $(id).classList.toggle('back');
   window.mcFull = () => {
     const d = document.createElement('dialog');
-    d.className = 'mc-full';
+    d.className = 'mc-full mc-' + ME.member.tier_code;
     d.setAttribute('aria-label', T('mc.club'));
     d.innerHTML = `<button type="button" class="mc-btn x">${I('x')}${T('mc.close')}</button>${card(ME.member, 'mc-card-full', true)}<button type="button" class="mc-btn solid" onclick="mcFlip('mc-card-full')">${I('flip')}${T('mc.flip')}</button>`;
     d.querySelector('.x').onclick = () => d.close();
@@ -151,6 +152,7 @@
   };
   async function drawPng(m) {
     await Promise.all(['100px McScript', '100px McSerif', '500 30px Inter'].map(f => document.fonts.load(f)));
+    const css = getComputedStyle($('mc-card')), [GLOW, BASE, DARK] = ['--glow', '--base', '--dark'].map(v => css.getPropertyValue(v).trim());
     const W = 1500, H = 1000, G = 60, cv = document.createElement('canvas');
     cv.width = W * 2 + G * 3; cv.height = H + G * 2;
     const x = cv.getContext('2d'), SERIF = 'McSerif, Georgia, serif';
@@ -162,9 +164,9 @@
     };
     const face = ox => {
       x.save(); x.translate(ox, G); x.beginPath(); x.roundRect(0, 0, W, H, 75);
-      let g = x.createLinearGradient(0, 0, W * .7, H); g.addColorStop(0, '#0B3325'); g.addColorStop(1, '#041C13'); x.fillStyle = g; x.fill();
-      g = x.createRadialGradient(W * .18, 0, 0, W * .18, 0, 900); g.addColorStop(0, '#14513A'); g.addColorStop(1, 'rgba(20,81,58,0)'); x.fillStyle = g; x.fill();
-      x.strokeStyle = 'rgba(229,201,147,.5)'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#E5C993'; x.strokeStyle = '#D4B77C';
+      let g = x.createLinearGradient(0, 0, W * .7, H); g.addColorStop(0, BASE); g.addColorStop(1, DARK); x.fillStyle = g; x.fill();
+      g = x.createRadialGradient(W * .18, 0, 0, W * .18, 0, 900); g.addColorStop(0, GLOW); g.addColorStop(1, GLOW + '00'); x.fillStyle = g; x.fill();
+      x.strokeStyle = 'rgba(212,188,137,.5)'; x.lineWidth = 3; x.stroke(); x.fillStyle = x.strokeStyle = '#D4BC89';
     };
     const icon = (d, px, py, k, w) => { x.save(); x.translate(px, py); x.scale(k, k); x.lineWidth = w; x.stroke(new Path2D(d)); x.restore(); };
     face(G);
@@ -177,6 +179,8 @@
     x.fillRect(W * .15, 748, W * .14, 4); x.fillRect(W * .71, 748, W * .14, 4);
     text(ME.name, 105, 873, 45, {w: 500, max: 800});
     text(cardSince(m), W - 105, 882, 35, {a: 'right'});
+    if (m.founding) text('FOUNDING MEMBER', 105, 828, 33, {ls: .14});
+    text(m.tier.toUpperCase(), W - 105, 828, 33, {a: 'right', ls: .14});
     x.restore();
     face(W + G * 2);
     text('CODENCODE ACADEMY', 105, 86, 52, {f: SERIF, ls: .1});
@@ -194,7 +198,7 @@
     text('MEMBER ID', 150, 725, 33, {ls: .14});
     text(m.member_id, 150, 780, 87, {f: SERIF, ls: .08});
     const q = 228, qx = W - 126 - q, n = m.qr.size;
-    x.fillStyle = '#fff'; x.fillRect(qx, 686, q, q); x.fillStyle = '#041C13';
+    x.fillStyle = '#fff'; x.fillRect(qx, 686, q, q); x.fillStyle = '#0D0D0D';
     x.translate(qx + 15, 701); x.scale((q - 30) / n, (q - 30) / n); x.fill(new Path2D(m.qr.path)); x.restore();
     return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('empty')), 'image/png'));
   }

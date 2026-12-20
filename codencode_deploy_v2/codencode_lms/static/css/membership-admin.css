@@ -16,8 +16,6 @@
 .mca-pad{padding:20px;margin-bottom:16px}.mca-pad h3{font-size:15px;margin:0}
 .mca-set{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--border);cursor:pointer}.mca-set:first-child{border-top:0}
 .mca-set span span{display:block;margin-top:2px}
-.mca-tiers{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
-.mca-pad form .form-input{width:min(260px,100%)}
 .mca-dialog{margin:auto;border:0;border-radius:18px;padding:24px;width:min(460px,calc(100vw - 32px));background:#fff;color:#14181B;font:14px/1.5 var(--font-m,Inter,sans-serif)}
 .mca-dialog::backdrop{background:rgba(20,24,27,.5)}
 .mca-dialog form{display:grid;gap:14px}.mca-dialog h3{font-size:18px;margin:0}.mca-dialog p{margin:0}
@@ -25,3 +23,4 @@
 .mca-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
 .mca-bal{font-weight:600}.mca-err{color:#A93226}.mca-err:empty{display:none}
 #view-membership a.btn{text-decoration:none}
+.mca-dialog .mca-set{display:flex;gap:12px;border:0;padding:0}.mca-dialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}

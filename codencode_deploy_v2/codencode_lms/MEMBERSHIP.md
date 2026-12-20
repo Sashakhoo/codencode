@@ -12,6 +12,13 @@ One Flask app serves the LMS, admin dashboard, form portal and public certificat
 | Certificates | Count, and a link to the existing page |
 | Language switcher | English, Chinese, Malay |
 
+## Names and tiers
+- Programme: The Seasons Member Club. Experience: Symphony Member Experience.
+- Tiers: Classic (green), Premium (`#14253D`), Elite (`#151515`). Lettering and icons are `#D4BC89` on all three. New members start on Classic unless the admin picks another tier.
+- Founding Member is a separate mark, kept through tier changes and suspension.
+- Card colours live in `static/css/membership.css` (screen and PNG) and `CARD_COLOURS` in `membership.py` (PDF). Change both together.
+- Tier benefits are not confirmed, so students see none.
+
 ## Files
 - New: `membership.py`, `templates/membership_verify.html`, `static/css/membership.css`, `static/css/membership-admin.css`, `static/js/membership.js`, `static/js/membership-admin.js`, `tests/test_membership.py`
 - Changed: `models.py` (new tables), `app.py` (registration, startup, clean-up when a student or course is deleted), `templates/lms.html`, `templates/admin.html`, `templates/portal.html`

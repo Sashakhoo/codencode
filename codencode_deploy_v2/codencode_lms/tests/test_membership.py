@@ -148,13 +148,34 @@ def test_paid_rule_and_unenrolled(admin, course):
     assert {s['verdict'] for s in issue(admin, u, outsider)['skipped']} == {'not_paid', 'not_enrolled'}
 
 
+def test_tiers_and_founding_member(admin, course):
+    tiers = {t['code']: t['id'] for t in admin.get('/api/admin/membership').json['tiers']}
+    assert list(tiers) == ['classic', 'premium', 'elite']
+    a, b = make_user(course=course), make_user(course=course)
+    issue(admin, a)
+    issue(admin, b, tier_id=tiers['premium'], founding=True)
+    me = lambda u: login(u).get('/api/membership/me').json['member']
+    assert (me(a)['tier_code'], me(a)['founding']) == ('classic', False)
+    assert (me(b)['tier_code'], me(b)['founding']) == ('premium', True)
+    mid, token = Membership.query.filter_by(user_id=b.id).one().id, token_of(b)
+    url = f'/api/admin/membership/{mid}'
+    for body in ({'tier_id': tiers['elite']}, {'status': 'suspended'}, {'status': 'active'}):
+        assert admin.put(url, json=body).status_code == 200
+    assert (me(b)['tier_code'], me(b)['founding']) == ('elite', True) and token_of(b) == token
+    assert admin.put(url, json={'tier_id': 999}).status_code == 400
+    assert admin.put(url, json={'founding': 'yes'}).status_code == 400
+    for code in tiers:
+        admin.put(url, json={'tier_id': tiers[code]})
+        assert login(b).get('/api/membership/me/card.pdf').status_code == 200
+
+
 # ── Access ──
 def test_admin_routes_refuse_others(admin, course):
     student = make_user(course=course)
     mid = (issue(admin, student), Membership.query.one().id)[1]
     calls = [('get', '/api/admin/membership'), ('post', '/api/admin/membership/issue'),
              ('put', f'/api/admin/membership/{mid}'), ('post', f'/api/admin/membership/{mid}/qr'),
-             ('put', '/api/admin/membership/settings'), ('post', '/api/admin/membership/tiers'),
+             ('put', '/api/admin/membership/settings'),
              ('get', f'/api/admin/membership/students/{student.id}/lessons'),
              ('post', f'/api/admin/membership/students/{student.id}/lessons'),
              ('get', '/api/admin/membership/export')]

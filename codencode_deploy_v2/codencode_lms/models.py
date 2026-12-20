@@ -1256,16 +1256,12 @@ class MaterialProgress(db.Model):
 # ─────────────────────────────────────────────
 class MembershipTier(db.Model):
     __tablename__ = 'membership_tiers'
-    id          = db.Column(db.Integer, primary_key=True)
-    name        = db.Column(db.String(60), unique=True, nullable=False)
-    description = db.Column(db.String(300))
-    is_default  = db.Column(db.Boolean, default=False, nullable=False)
-    is_active   = db.Column(db.Boolean, default=True, nullable=False)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    id   = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(20), unique=True, nullable=False)   # classic | premium | elite
+    name = db.Column(db.String(60), nullable=False)
 
     def to_dict(self):
-        return {'id': self.id, 'name': self.name, 'description': self.description or '',
-                'is_default': bool(self.is_default), 'is_active': bool(self.is_active)}
+        return {'id': self.id, 'code': self.code, 'name': self.name}
 
 
 class Membership(db.Model):
@@ -1275,7 +1271,9 @@ class Membership(db.Model):
     user_id       = db.Column(db.Integer, db.ForeignKey('users.id'), unique=True, nullable=False)
     member_number = db.Column(db.Integer, unique=True, nullable=False)
     status        = db.Column(db.String(20), nullable=False, default='active')   # active | suspended
-    tier_id       = db.Column(db.Integer, db.ForeignKey('membership_tiers.id'), index=True)
+    tier_id       = db.Column(db.Integer, db.ForeignKey('membership_tiers.id'), nullable=False, index=True)
+    # A permanent recognition held alongside any tier, not a tier itself.
+    is_founding   = db.Column(db.Boolean, nullable=False, default=False)
     joined_on     = db.Column(db.Date, nullable=False)
     issued_by     = db.Column(db.Integer)      # admin user id
     created_at    = db.Column(db.DateTime, default=datetime.utcnow)
