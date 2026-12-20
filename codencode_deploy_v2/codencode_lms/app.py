@@ -65,8 +65,15 @@ _db_url = os.environ.get('DATABASE_URL', 'sqlite:///codencode_lms.db')
 if _db_url.startswith('postgres://'):
     _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
 
+# Signs login sessions and password-reset links, so it must never be in source.
+_secret_key = os.environ.get('SECRET_KEY', '').strip()
+if not _secret_key:
+    if os.environ.get('RAILWAY_ENVIRONMENT') or not _db_url.startswith('sqlite'):
+        raise RuntimeError('SECRET_KEY is not set. Set it to a long random value before starting the app.')
+    _secret_key = secrets.token_hex(32)   # local dev only: logins reset on restart
+
 app.config.update(
-    SECRET_KEY=os.environ.get('SECRET_KEY', 'db9564268b5109bb02c25a568feaaeb8f'),
+    SECRET_KEY=_secret_key,
     SQLALCHEMY_DATABASE_URI=_db_url,
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
     UPLOAD_FOLDER=os.path.join(os.path.dirname(__file__), 'uploads'),
@@ -3106,34 +3113,34 @@ def trigger_welcome_reminders():
 # SEED
 # ─────────────────────────────────────────────
 def seed_demo():
+    """Create starter accounts, only when their passwords are given in the environment."""
     created = []
+    admin_pw = os.environ.get('SEED_ADMIN_PASSWORD', '')
+    demo_pw  = os.environ.get('SEED_DEMO_PASSWORD', '')
 
-    admin = User.query.filter_by(email='admin@codencode.my').first()
-    if not admin:
-        admin = User(name='Admin', email='admin@codencode.my', role='admin',
-                     phone='010-0000000', ic_number='')
-        admin.set_password('admin1234')
-        db.session.add(admin)
-        created.append('admin')
+    if not User.query.filter_by(role='admin').first():
+        if admin_pw:
+            admin = User(name='Admin', email='admin@codencode.my', role='admin',
+                         phone='010-0000000', ic_number='')
+            admin.set_password(admin_pw)
+            db.session.add(admin)
+            created.append('admin')
+        else:
+            app.logger.warning('No admin account exists. Set SEED_ADMIN_PASSWORD and restart to create one.')
 
-    teacher = User.query.filter_by(email='teacher@codencode.my').first()
-    if not teacher:
-        teacher = User(name='Teacher', email='teacher@codencode.my', role='teacher',
-                       phone='011-2345678', ic_number='')
-        teacher.set_password('demo1234')
-        db.session.add(teacher)
-        created.append('teacher')
-
-    if not User.query.filter_by(email='student@codencode.my').first():
-        student = User(name='Student', email='student@codencode.my', role='student',
-                       phone='012-3456789', ic_number='')
-        student.set_password('demo1234')
-        db.session.add(student)
-        created.append('student')
+    if demo_pw:
+        for role, phone in (('teacher', '011-2345678'), ('student', '012-3456789')):
+            email = f'{role}@codencode.my'
+            if not User.query.filter_by(email=email).first():
+                user = User(name=role.title(), email=email, role=role, phone=phone, ic_number='')
+                user.set_password(demo_pw)
+                db.session.add(user)
+                created.append(role)
 
     if created:
         db.session.commit()
-        print(f'Default accounts seeded: {", ".join(created)}')
+        print(f'Starter accounts seeded: {", ".join(created)}')
+
 
 @app.cli.command('reset-admin-password')
 @click.option('--email', default='admin@codencode.my', show_default=True,
