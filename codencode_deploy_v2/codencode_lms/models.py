@@ -1249,3 +1249,103 @@ class MaterialProgress(db.Model):
             'completed_at': to_myt(self.completed_at).strftime('%b %d, %Y') if self.completed_at else None,
             'last_viewed_at': to_myt(self.last_viewed_at).strftime('%b %d, %Y · %I:%M %p') if self.last_viewed_at else None,
         }
+
+
+# ─────────────────────────────────────────────
+# Member Club (see membership.py)
+# ─────────────────────────────────────────────
+class MembershipTier(db.Model):
+    __tablename__ = 'membership_tiers'
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(60), unique=True, nullable=False)
+    description = db.Column(db.String(300))
+    is_default  = db.Column(db.Boolean, default=False, nullable=False)
+    is_active   = db.Column(db.Boolean, default=True, nullable=False)
+    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {'id': self.id, 'name': self.name, 'description': self.description or '',
+                'is_default': bool(self.is_default), 'is_active': bool(self.is_active)}
+
+
+class Membership(db.Model):
+    """One per student. The unique user_id is what makes issuing idempotent."""
+    __tablename__ = 'memberships'
+    id            = db.Column(db.Integer, primary_key=True)
+    user_id       = db.Column(db.Integer, db.ForeignKey('users.id'), unique=True, nullable=False)
+    member_number = db.Column(db.Integer, unique=True, nullable=False)
+    status        = db.Column(db.String(20), nullable=False, default='active')   # active | suspended
+    tier_id       = db.Column(db.Integer, db.ForeignKey('membership_tiers.id'), index=True)
+    joined_on     = db.Column(db.Date, nullable=False)
+    issued_by     = db.Column(db.Integer)      # admin user id
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user  = db.relationship('User')
+    tier  = db.relationship('MembershipTier')
+    cards = db.relationship('MembershipCard', back_populates='membership',
+                            cascade='all, delete-orphan', order_by='MembershipCard.version')
+
+    @property
+    def member_id(self):
+        """Display identifier only. Never accepted as proof of identity."""
+        return f'CCA{self.member_number:04d}'
+
+    @property
+    def active_card(self):
+        return next((c for c in reversed(self.cards) if c.revoked_at is None), None)
+
+
+class MembershipCard(db.Model):
+    """One row per issued QR code. Replacing a code revokes the old row and adds
+    a new one, so old codes can be recognised and refused."""
+    __tablename__ = 'membership_cards'
+    id            = db.Column(db.Integer, primary_key=True)
+    membership_id = db.Column(db.Integer, db.ForeignKey('memberships.id'), nullable=False)
+    version       = db.Column(db.Integer, nullable=False, default=1)
+    token         = db.Column(db.String(64), unique=True, nullable=False)   # secrets.token_urlsafe(16)
+    issued_at     = db.Column(db.DateTime, default=datetime.utcnow)
+    revoked_at    = db.Column(db.DateTime)
+
+    membership = db.relationship('Membership', back_populates='cards')
+    __table_args__ = (db.UniqueConstraint('membership_id', 'version', name='uq_membership_card_version'),)
+
+
+class LessonReconciliation(db.Model):
+    """Admin-confirmed history: of lessons 1..through_session, completed_count
+    were completed. Attendance only counts after through_session, so marking an
+    old lesson later can't count it twice. Append-only; the newest row applies."""
+    __tablename__ = 'lesson_reconciliations'
+    id              = db.Column(db.Integer, primary_key=True)
+    student_id      = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    course_id       = db.Column(db.Integer, db.ForeignKey('courses.id'), nullable=False)
+    through_session = db.Column(db.Integer, nullable=False)
+    completed_count = db.Column(db.Integer, nullable=False)
+    reason          = db.Column(db.String(300), nullable=False)
+    created_by      = db.Column(db.Integer)
+    created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+    __table_args__ = (db.Index('ix_lesson_recon_student_course', 'student_id', 'course_id'),)
+
+
+class MembershipSetting(db.Model):
+    __tablename__ = 'membership_settings'
+    key   = db.Column(db.String(50), primary_key=True)
+    value = db.Column(db.String(200), nullable=False)
+
+
+class MembershipAuditLog(db.Model):
+    """Append-only. Holds the member ID rather than a name or a foreign key, so
+    the trail survives a student being deleted without keeping personal data."""
+    __tablename__ = 'membership_audit_logs'
+    id         = db.Column(db.Integer, primary_key=True)
+    actor_id   = db.Column(db.Integer)
+    actor_name = db.Column(db.String(100))
+    member_id  = db.Column(db.String(20), index=True)
+    action     = db.Column(db.String(40), nullable=False)
+    detail     = db.Column(db.String(400))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    def to_dict(self):
+        return {'id': self.id, 'actor': self.actor_name or '', 'member_id': self.member_id or '',
+                'action': self.action, 'detail': self.detail or '',
+                'created_at': to_myt(self.created_at).strftime('%d %b %Y, %I:%M %p')}

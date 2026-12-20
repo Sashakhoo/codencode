@@ -86,6 +86,18 @@ main .wrap{padding-block:24px 48px}
 .notice.ok{background:var(--green-dim);color:var(--green3);margin-top:0}
 .notice.err{background:var(--red-dim);color:var(--red)}
 .hint{font-size:13px;color:var(--text-muted);margin:-8px 0 16px}
+@font-face{font-family:McScript;src:url(/static/fonts/Allura-Regular.ttf)}
+@font-face{font-family:McSerif;src:url(/static/fonts/LibreBaskerville.ttf)}
+.club{grid-column:1/-1;display:grid;grid-template-columns:1fr 240px;gap:32px;align-items:center;border-radius:var(--radius);padding:30px 34px;color:#F7F4EC;text-decoration:none;background:linear-gradient(120deg,#12402F,#08271D 45%,#041C13);overflow:hidden}
+.club:focus-visible{outline:3px solid #B98F45;outline-offset:2px}
+.club strong{display:block;font:400 25px/1.3 McSerif,Georgia,'Songti SC',serif;color:#E5C993}
+.club .s{color:#D4B77C;margin:2px 0 12px}.club p{margin:0}
+.club .go{display:block;color:#E5C993;margin-top:16px;font-size:14px}
+.club .mini{position:relative;container-type:inline-size;aspect-ratio:1.5;border-radius:12px;background:linear-gradient(150deg,#14513A,#041C13 85%);box-shadow:inset 0 0 0 1px rgba(229,201,147,.38),0 8px 22px rgba(0,0,0,.35);color:#E5C993;transform:rotate(-5deg) translateY(12px);transition:transform .4s}
+.club:hover .mini{transform:rotate(-2deg) translateY(4px)}
+.club .mini span{position:absolute;white-space:nowrap;line-height:1}
+@media (max-width:640px){.club{grid-template-columns:1fr;padding:26px 22px}.club .mini{width:220px;margin-bottom:-34px}}
+@media (prefers-reduced-motion:reduce){.club .mini{transition:none}}
 footer{text-align:center;color:var(--text-muted);font-size:12px;padding:8px 20px 28px}
 </style>
 </head>
@@ -257,8 +269,24 @@ function renderHome() {
     b.type = 'button'; b.className = 'tile'; b.onclick = () => open(s.key);
     b.innerHTML = `<span class="tile-top"><span class="icon"><i class="fas ${s.icon}"></i></span>${s.hrdc ? HRDC_BADGES : ''}</span><strong>${tr(s.title)}</strong><p>${tr(s.desc)}</p><span class="go">${tr('start')} <i class="fas fa-arrow-right"></i></span>`;
     return b;
-  }));
+  }), ...(clubOn ? [clubTile()] : []));
 }
+
+// Member Club: shown only once an admin has switched it on. It links to the LMS,
+// which asks for the normal student login and then opens the membership page.
+let clubOn = false;
+function clubTile() {
+  const a = document.createElement('a');
+  a.className = 'club'; a.href = LMS + '/membership';
+  // Carry a language chosen here into the LMS.
+  a.onclick = () => { try { if (localStorage.getItem('portal_lang')) localStorage.setItem('lang', ['en','zh','bm'][lang]); } catch (e) {} };
+  a.innerHTML = `<div><strong>Codencode Academy Member Club</strong><div class="s">The Symphony Member Experience</div>
+    <p>${tr(['Access your digital membership card, learning journey, exclusive rewards and special privileges.','查看您的数字会员卡、学习历程、专属奖励与尊享礼遇。','Akses kad keahlian digital, perjalanan pembelajaran, ganjaran eksklusif dan keistimewaan khas anda.'])}</p>
+    <span class="go">${tr(['Access Member Club','进入会员俱乐部','Akses Kelab Ahli'])} <i class="fas fa-arrow-right"></i></span></div>
+    <div class="mini" aria-hidden="true"><span style="left:26%;top:17%;font:400 20cqw/1 McScript">Codencode</span><span style="left:0;right:0;text-align:center;top:43%;font:400 14.6cqw/1 McSerif;letter-spacing:-.035em">Academy</span><span style="left:0;right:0;text-align:center;top:73%;font-size:3.6cqw;letter-spacing:.3em">MEMBER CLUB</span></div>`;
+  return a;
+}
+fetch('/api/public/member-club').then(r => r.json()).then(j => { clubOn = j.enabled === true; if (clubOn) renderHome(); }).catch(() => {});
 
 function open(key) {
   active = key;
