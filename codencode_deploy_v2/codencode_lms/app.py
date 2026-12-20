@@ -2100,6 +2100,49 @@ def admin_students():
     return jsonify({'student': _admin_student_payload(u)}), 201
 
 
+def _delete_student_records(s):
+    """Delete everything that belongs to a student. Postgres refuses to delete the
+    account while any of it remains. Does not commit. Returns the uploaded files
+    to remove afterwards, as (folder, filename)."""
+    uid = s.id
+    files = {('submissions', sub.filename) for sub in Submission.query.filter_by(student_id=uid) if sub.filename}
+    if s.avatar_filename:
+        files.add(('avatars', s.avatar_filename))
+
+    membership_rewards.delete_for_user(uid)
+    membership.delete_for_user(uid)
+    # One at a time, so their answers, replies and upvotes go with them.
+    for row in (QuizAttempt.query.filter_by(student_id=uid).all()
+                + DiscussionPost.query.filter_by(author_id=uid).all()):
+        db.session.delete(row)
+    db.session.flush()
+    # Workshop ratings stay, without the link to the person.
+    attendee_ids = [a.id for a in WorkshopAttendee.query.filter_by(client_id=uid)]
+    WorkshopFeedback.query.filter(WorkshopFeedback.attendee_id.in_(attendee_ids)).update(
+        {'attendee_id': None}, synchronize_session=False)
+    for column in (DiscussionReply.author_id, PostUpvote.user_id, WatchLog.student_id, Submission.student_id,
+                   Attendance.student_id, SessionParticipant.student_id, Notification.user_id, LoginLog.user_id,
+                   Certificate.student_id, LastLesson.student_id, MaterialProgress.student_id,
+                   WorkshopAttendee.client_id, Enrollment.student_id):
+        column.class_.query.filter(column == uid).delete(synchronize_session=False)
+    db.session.expire_all()
+    return files
+
+
+def _remove_student_files(files):
+    """Only after the database change succeeded, and never a file that another
+    submission still points at (older uploads could share a name)."""
+    for folder, name in files:
+        if folder == 'submissions' and Submission.query.filter_by(filename=name).first():
+            continue
+        path = os.path.join(app.config['UPLOAD_FOLDER'], folder, os.path.basename(name))
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            app.logger.warning('Could not remove %s file of a deleted student', folder)
+
+
 @app.route('/api/admin/students/<int:uid>', methods=['GET', 'PUT', 'DELETE'])
 @admin_required
 def admin_student_detail(uid):
@@ -2109,13 +2152,12 @@ def admin_student_detail(uid):
         return jsonify(_admin_student_payload(s))
 
     if request.method == 'DELETE':
-        if s.role == 'admin':
-            return jsonify({'error': 'Cannot delete admin accounts'}), 403
-        membership_rewards.delete_for_user(uid)
-        membership.delete_for_user(uid)
-        Enrollment.query.filter_by(student_id=uid).delete()
+        if s.role != 'student':
+            return jsonify({'error': 'Only student accounts can be deleted here'}), 403
+        files = _delete_student_records(s)
         db.session.delete(s)
         db.session.commit()
+        _remove_student_files(files)
         return jsonify({'ok': True})
 
     # PUT
