@@ -2627,6 +2627,10 @@ def admin_courses():
         language     = data.get('language', 'en'),
         seat_cap     = int(seat_cap_val) if seat_cap_val else None,
         teacher_id   = int(tid) if tid else None,
+        hrdc_claimable = bool(data.get('hrdc_claimable')),
+        hrdc_scheme    = (data.get('hrdc_scheme') or '').strip() or None,
+        hrdc_course_code = (data.get('hrdc_course_code') or '').strip() or None,
+        hrdc_cost_per_pax = (data.get('hrdc_cost_per_pax') or '').strip() or None,
     )
     db.session.add(c)
     db.session.commit()
@@ -2755,6 +2759,14 @@ def admin_course_detail(cid):
     if 'teacher_id' in data:
         tid = data['teacher_id']
         c.teacher_id = int(tid) if tid else None
+    if 'hrdc_claimable' in data:
+        c.hrdc_claimable = bool(data['hrdc_claimable'])
+    if 'hrdc_scheme' in data:
+        c.hrdc_scheme = (data['hrdc_scheme'] or '').strip() or None
+    if 'hrdc_course_code' in data:
+        c.hrdc_course_code = (data['hrdc_course_code'] or '').strip() or None
+    if 'hrdc_cost_per_pax' in data:
+        c.hrdc_cost_per_pax = (data['hrdc_cost_per_pax'] or '').strip() or None
     db.session.commit()
     d = c.to_dict()
     d['enrolled_count'] = Enrollment.query.filter_by(course_id=c.id).count()
@@ -7731,6 +7743,24 @@ with app.app_context():
             with db.engine.connect() as conn:
                 conn.execute(text('ALTER TABLE courses ADD COLUMN teacher_id INTEGER'))
                 conn.commit()
+    except Exception:
+        pass
+
+    # ── HRDC details on courses ───────────────────────────────────────────────
+    try:
+        insp_hrdc = sa_inspect(db.engine)
+        hrdc_cols = {c['name'] for c in insp_hrdc.get_columns('courses')}
+        hrdc_bool = 'BOOLEAN DEFAULT FALSE' if db.engine.dialect.name == 'postgresql' else 'BOOLEAN DEFAULT 0'
+        with db.engine.connect() as conn:
+            for col, ddl in [
+                ('hrdc_claimable',    hrdc_bool),
+                ('hrdc_scheme',       'VARCHAR(40)'),
+                ('hrdc_course_code',  'VARCHAR(40)'),
+                ('hrdc_cost_per_pax', 'VARCHAR(40)'),
+            ]:
+                if col not in hrdc_cols:
+                    conn.execute(text(f'ALTER TABLE courses ADD COLUMN {col} {ddl}'))
+                    conn.commit()
     except Exception:
         pass
 

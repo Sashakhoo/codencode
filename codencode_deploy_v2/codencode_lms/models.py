@@ -97,6 +97,10 @@ class Course(db.Model):
     teacher_id   = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # assigned instructor
     icon         = db.Column(db.String(40))    # Font Awesome icon name for the learn UI, e.g. 'fa-terminal'
     tagline      = db.Column(db.String(300))   # short marketing line shown on the learn dashboard
+    hrdc_claimable = db.Column(db.Boolean, default=False)
+    hrdc_scheme    = db.Column(db.String(40))   # e.g. SBL-Khas, SBL, PLT
+    hrdc_course_code = db.Column(db.String(40))
+    hrdc_cost_per_pax = db.Column(db.String(40))
 
     teacher      = db.relationship('User', foreign_keys=[teacher_id])
 
@@ -132,6 +136,10 @@ class Course(db.Model):
             'teacher_linkedin': t.linkedin if t else '',
             'teacher_avatar': t.avatar_filename if t else '',
             'teacher_initials': t.initials() if t else '',
+            'hrdc_claimable': self.hrdc_claimable or False,
+            'hrdc_scheme': self.hrdc_scheme or '',
+            'hrdc_course_code': self.hrdc_course_code or '',
+            'hrdc_cost_per_pax': self.hrdc_cost_per_pax or '',
         }
 
 
