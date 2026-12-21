@@ -39,6 +39,23 @@ def delete_for_user(user_id):
     ParentLink.query.filter_by(student_id=user_id).delete(synchronize_session=False)
 
 
+def _audit(action, student_id):
+    m = Membership.query.filter_by(user_id=student_id).first()
+    mc._audit(action, m.member_id if m else None, '' if m else f'Student #{student_id}')
+
+
+def create_link(student, label):
+    """Commits, and returns the address. It can't be read back later. Raises
+    ValueError when the student already has the most links allowed."""
+    if ParentLink.query.filter_by(student_id=student.id, revoked_at=None).count() >= MAX_LINKS:
+        raise ValueError(f'This student already has {MAX_LINKS} links. Cancel one first.')
+    token = secrets.token_urlsafe(32)
+    db.session.add(ParentLink(student_id=student.id, label=label, token_hash=_hash(token), created_by=current_user.id))
+    _audit('parent_link_added', student.id)
+    db.session.commit()
+    return f'{mc._public_base()}/parent#{token}'
+
+
 def _grades(student_id):
     work = (Submission.query.options(joinedload(Submission.assignment).joinedload(Assignment.course))
             .filter_by(student_id=student_id).order_by(Submission.submitted_at.desc()))
@@ -90,10 +107,6 @@ def init_app(app, admin_required, upcoming_classes):
         resp.headers['Referrer-Policy'] = 'no-referrer'
         resp.headers['X-Robots-Tag'] = 'noindex, nofollow'
         return resp
-
-    def audit(action, student_id):
-        m = Membership.query.filter_by(user_id=student_id).first()
-        mc._audit(action, m.member_id if m else None, '' if m else f'Student #{student_id}')
 
     @app.route('/parent')
     def serve_parent():
@@ -152,13 +165,11 @@ def init_app(app, admin_required, upcoming_classes):
             return mc._bad('Choose a student')
         if not label or len(label) > 80:
             return mc._bad('Enter who the link is for')
-        if ParentLink.query.filter_by(student_id=s.id, revoked_at=None).count() >= MAX_LINKS:
-            return mc._bad(f'This student already has {MAX_LINKS} links. Cancel one first.')
-        token = secrets.token_urlsafe(32)
-        db.session.add(ParentLink(student_id=s.id, label=label, token_hash=_hash(token), created_by=current_user.id))
-        audit('parent_link_added', s.id)
-        db.session.commit()
-        return private(jsonify({'url': f'{mc._public_base()}/parent#{token}'})), 201
+        try:
+            url = create_link(s, label)
+        except ValueError as exc:
+            return mc._bad(str(exc))
+        return private(jsonify({'url': url})), 201
 
     @app.route('/api/admin/membership/parents/<int:lid>', methods=['DELETE'])
     @admin_required
@@ -167,6 +178,6 @@ def init_app(app, admin_required, upcoming_classes):
         if not link:
             return mc._bad('This link was already cancelled', 404)
         link.revoked_at = datetime.utcnow()
-        audit('parent_link_cancelled', link.student_id)
+        _audit('parent_link_cancelled', link.student_id)
         db.session.commit()
         return jsonify({'ok': True})

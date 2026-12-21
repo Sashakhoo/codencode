@@ -210,6 +210,19 @@ def _email_wrapper(title: str, body_html: str) -> str:
 </div></body></html>"""
 
 
+def email_parent_link(parent_name: str, email: str, student_name: str, url: str):
+    parent, student = html_escape(parent_name), html_escape(student_name)
+    body = f"""
+    <p>Hi <strong>{parent}</strong>,</p>
+    <p>You can now follow <strong>{student}</strong>'s learning at codencode.my: lessons, grades, certificates and projects.
+    There is no password. Keep this email, and don't share the link, because anyone who has it can open the page.</p>
+    <p>您好，您现在可以查看 <strong>{student}</strong> 的学习情况，包括课程、成绩、证书和作品。无需密码。请保留此邮件，
+    并且不要转发链接，因为任何持有链接的人都能打开页面。</p>
+    <a class="btn" href="{url}">Open the parent page 打开家长页面 →</a>
+    """
+    return send_email(email, f"Follow {student_name}'s learning — codencode.my", _email_wrapper('Your parent page', body))
+
+
 def email_welcome(student_name: str, email: str, course_title: str, temp_password: str = None):
     creds_html = ''
     if temp_password:
@@ -692,7 +705,20 @@ def public_register():
         return jsonify({'code': 'phone', 'detail': 'Please enter a valid phone number, with the country code '
                                                    'if it is not Malaysian.'}), 400
 
+    parent = {}
+    if data.get('parent'):
+        parent = {'parent_name': standards.tidy_name(data.get('parent_name'))[:80],
+                  'parent_email': str(data.get('parent_email') or '').strip().lower()[:150],
+                  'parent_phone': str(data.get('parent_phone') or '').strip()}
+        if not parent['parent_name'] or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', parent['parent_email']):
+            return jsonify({'code': 'parent', 'detail': "Please enter the parent's name and a valid email address."}), 400
+        if parent['parent_phone']:
+            parent['parent_phone'] = standards.normalize_phone(parent['parent_phone'])
+            if not parent['parent_phone']:
+                return jsonify({'code': 'phone', 'detail': "Please enter a valid phone number for the parent."}), 400
+
     reg = Registration(
+        **parent,
         full_name          = standards.tidy_name(data['full_name']),
         whatsapp           = phone,
         email              = data['email'].strip().lower(),
@@ -899,6 +925,25 @@ def api_admin_update_registration(rid):
     return jsonify({**reg.to_dict(), 'finance': finance})
 
 
+def _send_parent_link(reg, student):
+    """Email a parent their private link. A problem here must never undo the
+    enrolment. Returns {'status'}, with the address if the email didn't go out."""
+    if not membership.get_settings()['parent_access']:
+        return {'status': 'off'}
+    student_id = student.id
+    try:
+        url = parent_access.create_link(student, reg.parent_name)
+    except ValueError:
+        return {'status': 'limit'}
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Parent link failed for student %s', student_id)
+        return {'status': 'error'}
+    if email_parent_link(reg.parent_name, reg.parent_email, student.name, url):
+        return {'status': 'sent'}
+    return {'status': 'not_emailed', 'url': url}
+
+
 @app.route('/api/admin/registrations/<int:rid>/approve', methods=['POST'])
 @admin_required
 def api_admin_approve_registration(rid):
@@ -968,6 +1013,7 @@ def api_admin_approve_registration(rid):
             welcome_sent = True
         except Exception as exc:
             app.logger.warning('Welcome email failed for registration %s: %s', reg.id, exc)
+    parent_link = _send_parent_link(reg, user) if data.get('send_parent_link') is True and reg.parent_email else None
     _send_cohort_schedule(enr)
 
     # Put the fee on the registration's Finance invoice, renaming its line to
@@ -998,6 +1044,7 @@ def api_admin_approve_registration(rid):
         'registration': reg.to_dict(),
         'invoice': invoice,
         'card': card,
+        'parent_link': parent_link,
         'student_id': user.id,
         'account_created': plain_pw is not None,
         'temp_password': plain_pw,
@@ -7164,6 +7211,10 @@ with app.app_context():
             if 'finance_note' not in reg_cols:
                 conn.execute(text('ALTER TABLE registrations ADD COLUMN finance_note VARCHAR(300)'))
                 conn.commit()
+            for col, ddl in (('parent_name', 'VARCHAR(80)'), ('parent_email', 'VARCHAR(150)'), ('parent_phone', 'VARCHAR(30)')):
+                if col not in reg_cols:
+                    conn.execute(text(f'ALTER TABLE registrations ADD COLUMN {col} {ddl}'))
+                    conn.commit()
         corp_cols = {c['name'] for c in sa_inspect(db.engine).get_columns('corporate_enquiries')}
         with db.engine.connect() as conn:
             if 'finance_quote_number' not in corp_cols:

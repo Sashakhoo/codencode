@@ -31,6 +31,8 @@
     'mcm.pAdd': ['Create link', '创建链接', 'Cipta pautan'],
     'mcm.pNone': ['No parent links yet.', '暂无家长链接。', 'Belum ada pautan ibu bapa.'],
     'mcm.student': ['Student', '学员', 'Pelajar'],
+    'mcm.studentEg': ['Type a name or email', '输入姓名或邮箱', 'Taip nama atau e-mel'],
+    'mcm.studentPick': ['Choose a student from the list', '请从列表中选择学员', 'Pilih pelajar daripada senarai'],
     'mcm.for': ['Who is it for?', '给谁使用？', 'Untuk siapa?'],
     'mcm.forEg': ['e.g. Mdm Tan (mother)', '例如：陈女士（母亲）', 'cth. Puan Tan (ibu)'],
     'mcm.created': ['Created', '创建日期', 'Dicipta'],
@@ -127,6 +129,7 @@
     el.innerHTML = PAGES[tab]();
   }
   // render() places the empty box first; the data follows.
+  const studentLabel = s => `${s.name} (${s.email})`;
   for (const tab in PAGES) TABS[tab] = () => { queueMicrotask(() => show(tab)); return `<div id="mca-${tab}"></div>`; };
 
   window.mcaM = {
@@ -149,10 +152,13 @@
         }});
     },
     link: () => ask({title: T('mcm.pAdd'), ok: T('mcm.pAdd'), body: `
-        <label>${T('mcm.student')}<select class="form-select" name="student" required><option value=""></option>${D.students.map(s => `<option value="${s.id}">${e(s.name)} (${e(s.email)})</option>`).join('')}</select></label>
+        <label>${T('mcm.student')}<input class="form-input" name="student" list="mcm-students" required autocomplete="off" placeholder="${T('mcm.studentEg')}"></label>
+        <datalist id="mcm-students">${D.students.map(s => `<option value="${e(studentLabel(s))}"></option>`).join('')}</datalist>
         <label>${T('mcm.for')}<input class="form-input" name="label" maxlength="80" required placeholder="${T('mcm.forEg')}"></label>`,
       onOk: async f => {
-        const r = await POST('/api/admin/membership/parents', {student_id: +f.elements.student.value, label: f.elements.label.value});
+        const typed = f.elements.student.value.trim().toLowerCase(), s = D.students.find(x => studentLabel(x).toLowerCase() === typed);
+        if (!s) throw new Error(T('mcm.studentPick'));
+        const r = await POST('/api/admin/membership/parents', {student_id: s.id, label: f.elements.label.value});
         await show('parents');
         const d = ask({title: T('mcm.ready'), text: T('mcm.readyText'), ok: T('mcm.copy'), body: `<input class="form-input" readonly name="url" value="${e(r.url)}" onfocus="this.select()">`,
           onOk: async g => {

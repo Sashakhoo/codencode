@@ -5,7 +5,7 @@ import membership as mc
 import standards
 from app import app
 from conftest import issue, login, make_user
-from models import db, Course, Enrollment, Membership, MembershipSetting, Registration, User
+from models import db, Course, Enrollment, Membership, MembershipSetting, ParentLink, Registration, User
 
 
 @pytest.mark.parametrize('raw,want', [
@@ -191,3 +191,37 @@ def test_foon_yew_students_get_no_card_by_default(admin, course, auto):
     db.session.add(Enrollment(student_id=u.id, course_id=other.id, payment_status='paid'))
     db.session.commit()
     assert row(u.id)['verdict'] == 'missing'
+
+
+def test_parent_signs_up_a_child(admin, course, monkeypatch):
+    mum = {'parent': '1', 'parent_name': 'MDM TAN', 'parent_email': 'Mum@Test.local', 'parent_phone': '012-345 6789'}
+    sent = []
+    monkeypatch.setattr('app.send_email', lambda to, subject, body: sent.append((to, body)) or True)
+
+    def approve(reg, **kw):
+        sent.clear()
+        return admin.post(f'/api/admin/registrations/{reg.id}/approve',
+                          json={'course_id': course.id, 'send_welcome': False, **kw}).json['parent_link']
+
+    reg = sign_up(**mum)
+    assert (reg.parent_name, reg.parent_email, reg.parent_phone) == ('Mdm Tan', 'mum@test.local', '+60123456789')
+    assert 'mum@test.local' not in [to for to, _ in sent]                 # nothing to the parent until approved
+    for bad in ({'parent_name': ''}, {'parent_email': 'x'}, {'parent_phone': '12'}):
+        assert sign_up(**{**mum, **bad}).status_code == 400, bad
+    assert sign_up(parent_email='mum@test.local').parent_email is None    # box not ticked
+
+    assert approve(reg, send_parent_link=True) == {'status': 'off'} and ParentLink.query.count() == 0
+    db.session.merge(MembershipSetting(key='parent_access', value='1'))
+    db.session.commit()
+    assert approve(sign_up(**mum)) is None and ParentLink.query.count() == 0      # admin unticked it
+    reg = sign_up(**{**mum, 'parent_name': 'Tan & Co'})
+    assert approve(reg, send_parent_link=True) == {'status': 'sent'}
+    (to, body), link = sent[-1], ParentLink.query.one()
+    assert to == 'mum@test.local' and 'Tan &amp; Co' in body and link.student_id == reg.user_id
+    token = body.split('/parent#')[1].split('"')[0]
+    child = app.test_client().get('/api/parent/record', headers={'X-Parent-Token': token}).json
+    assert child['name'] == db.session.get(User, reg.user_id).name
+
+    monkeypatch.setattr('app.send_email', lambda *a: False)
+    r = approve(sign_up(**mum), send_parent_link=True)
+    assert r['status'] == 'not_emailed' and '/parent#' in r['url']

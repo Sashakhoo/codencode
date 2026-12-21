@@ -149,6 +149,7 @@ const T = {
   sending:['Sending…','提交中…','Menghantar…'],
   cont:['Continue','继续','Teruskan'],
   badIntake:['This class has just filled up or closed. Please choose another.','此班次已满或已截止报名，请选择其他课程。','Kelas ini baru sahaja penuh atau ditutup. Sila pilih yang lain.'],
+  badParent:['Please enter the parent’s name and a valid email address.','请输入家长姓名和有效的电子邮箱。','Sila masukkan nama ibu bapa dan e-mel yang sah.'],
   orWa:['You can also WhatsApp us at +60 19-681 1628.','您也可以 WhatsApp +60 19-681 1628 联系我们。','Anda juga boleh WhatsApp +60 19-681 1628.'],
 };
 let lang = 0, active = null;
@@ -214,6 +215,13 @@ const VIEWS = {
       ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
       ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions(true)}</select>`)}
       <label class="tick"><input type="checkbox" name="foon_yew" value="1"><span>${tr(['I’m from Foon Yew Evening School','我是宽中夜校学员','Saya dari Foon Yew Evening School'])}</span></label>
+      <label class="tick"><input type="checkbox" name="parent" value="1" id="isParent"><span>${tr(['I’m a parent registering my child','我是家长，为孩子报名','Saya ibu bapa yang mendaftarkan anak'])}</span></label>
+      <div id="parentRows" hidden>
+        ${field(['Parent’s name','家长姓名','Nama ibu bapa'], `<input class="form-input" name="parent_name" maxlength="80" disabled required autocomplete="name">`)}
+        ${field(['Parent’s email','家长电子邮箱','E-mel ibu bapa'], `<input class="form-input" name="parent_email" type="email" maxlength="150" disabled required autocomplete="email">`)}
+        ${field(['Parent’s WhatsApp (optional)','家长 WhatsApp（可选）','WhatsApp ibu bapa (pilihan)'], `<input class="form-input" name="parent_phone" type="tel" maxlength="30" disabled autocomplete="tel">`)}
+        <p class="hint">${tr(['Once we confirm the class, we’ll email you a private link to see your child’s lessons, grades and certificates.','确认课程后，我们会将专属链接发送到您的邮箱，方便您查看孩子的课程、成绩和证书。','Selepas kelas disahkan, kami akan e-mel pautan peribadi untuk melihat pelajaran, gred dan sijil anak anda.'])}</p>
+      </div>
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
       ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
@@ -329,6 +337,21 @@ function open(key) {
       ${s.hrdc ? `<div class="hrdc-note">${HRDC_BADGES}<span>${tr(['HRD Corp registered training provider. Our programmes are HRD Corp claimable, subject to grant approval.','HRD Corp 注册培训机构，课程可申请 HRD Corp 津贴（须经批准）。','Penyedia latihan berdaftar HRD Corp. Program kami boleh dituntut HRD Corp, tertakluk kepada kelulusan geran.'])}</span></div>` : ''}</div>${VIEWS[key]()}</div>`;
   $('back').onclick = () => { active = null; $('home').hidden = false; $('view').hidden = true; };
   const f = $('f');
+  if (key === 'register') {
+    // For a parent, the boxes at the top are about the child.
+    const box = $('isParent'), rows = $('parentRows');
+    const child = {full_name:[['Full name','姓名','Nama penuh'],['Child’s full name','孩子姓名','Nama penuh anak'],'name'],
+      email:[['Email address','电子邮箱','E-mel'],['Child’s email address','孩子的电子邮箱','E-mel anak'],'email']};
+    box.onchange = () => {
+      rows.hidden = !box.checked;
+      rows.querySelectorAll('input').forEach(i => { i.disabled = !box.checked; });
+      for (const n in child) {
+        const input = f.elements[n];
+        input.closest('.field').querySelector('label').textContent = tr(child[n][+box.checked]);
+        input.autocomplete = box.checked ? 'off' : child[n][2];
+      }
+    };
+  }
   if (key === 'corporate') {
     // HRD Corp Employer No. only matters when they may claim.
     const claim = $('hrdClaim'), row = $('mycoidRow');
@@ -357,7 +380,7 @@ function open(key) {
       try {
         const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(toBody(new FormData(f)))});
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.code === 'phone' ? tr('badPhone') : j.code === 'intake' ? tr('badIntake') : j.detail || 'Something went wrong.');
+        if (!r.ok) throw new Error(j.code === 'phone' ? tr('badPhone') : j.code === 'intake' ? tr('badIntake') : j.code === 'parent' ? tr('badParent') : j.detail || 'Something went wrong.');
         f.innerHTML = `<div class="notice ok"><i class="fas fa-check-circle"></i> ${tr(okText)}</div>`;
       } catch (err) {
         msg.className = 'notice err'; msg.textContent = err.message + ' ' + tr('orWa');

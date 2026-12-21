@@ -897,6 +897,10 @@ class Registration(db.Model):
     timing             = db.Column(db.String(200))
     location           = db.Column(db.String(100))
     source             = db.Column(db.String(20))   # 'register' page or 'portal'
+    # Only when a parent signs up their child. They get a link to follow along on approval.
+    parent_name        = db.Column(db.String(80))
+    parent_email       = db.Column(db.String(150))
+    parent_phone       = db.Column(db.String(30))
     status             = db.Column(db.String(20), default='new')  # new (shown as Pending) / enrolled / cancelled
     user_id            = db.Column(db.Integer)      # student account created/used on approval
     # CNC Finance invoice raised for this sign-up (see app.py _finance_call)
@@ -924,6 +928,9 @@ class Registration(db.Model):
             'timing': self.timing or '',
             'location': self.location or '',
             'source': self.source or 'register',
+            'parent_name': self.parent_name or '',
+            'parent_email': self.parent_email or '',
+            'parent_phone': self.parent_phone or '',
             'status': self.status or 'new',
             'user_id': self.user_id,
             'finance_invoice_number': self.finance_invoice_number or '',

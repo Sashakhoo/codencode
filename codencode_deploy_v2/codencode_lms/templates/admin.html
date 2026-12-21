@@ -3977,6 +3977,10 @@
         <input type="checkbox" id="ar-welcome" checked style="margin-top:3px" />
         <span>Email them their login details<br><span style="color:var(--text-muted);font-size:12px">Sends the welcome email with a temporary password.</span></span>
       </label>
+      <label id="ar-parent-row" style="display:none;gap:10px;align-items:flex-start;font-size:13px;margin-bottom:6px;cursor:pointer">
+        <input type="checkbox" id="ar-parent" style="margin-top:3px" />
+        <span>Email the parent their private link<br><span id="ar-parent-text" style="color:var(--text-muted);font-size:12px"></span></span>
+      </label>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modal-approve-reg')">Cancel</button>
         <button class="btn btn-primary" id="ar-submit" onclick="submitApproveRegistration()"><i class="fas fa-user-check"></i> Create account &amp; enrol</button>
@@ -6113,6 +6117,7 @@ function renderRegistrations() {
       <tr>
         <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${e(r.submitted_at)}<div style="font-size:10px">${{portal: 'Portal', member: 'Member (LMS)'}[r.source] || 'Old form'}</div></td>
         <td><div style="font-weight:600">${e(r.full_name)}</div>${sub(r.email)}${sub(r.whatsapp)}
+          ${sub(r.parent_email && `Parent: ${r.parent_name}, ${r.parent_email}${r.parent_phone ? ', ' + r.parent_phone : ''}`)}
           ${r.existing_user_id && st !== 'enrolled' ? `<div style="font-size:11px;color:var(--gold);margin-top:2px"><i class="fas fa-exclamation-circle"></i> Already has a login</div>` : ''}</td>
         <td>${e(r.course || '—')}${sub(r.location)}${sub(r.timing)}${sub(r.class_format)}
           ${r.learning_goals ? `<div style="font-size:12px;color:var(--text-muted);max-width:260px;margin-top:2px">“${e(r.learning_goals)}”</div>` : ''}</td>
@@ -6179,6 +6184,12 @@ async function openApproveRegistration(id) {
     ? `<strong>Existing account.</strong> ${e(r.email)} already has a login, so the course is added to that account and no new password is sent.` : '';
   document.getElementById('ar-welcome-row').style.display = r.existing_user_id ? 'none' : 'flex';
   document.getElementById('ar-welcome').checked = true;
+  // Anyone can type an existing student's email on the form, so for an account
+  // that already exists an admin has to choose to send its records.
+  document.getElementById('ar-parent-row').style.display = r.parent_email ? 'flex' : 'none';
+  document.getElementById('ar-parent').checked = !!r.parent_email && !r.existing_user_id;
+  document.getElementById('ar-parent-text').textContent = `${r.parent_name}, ${r.parent_email}.` +
+    (r.existing_user_id ? ' This student already has an account. Tick only if you know this is their parent, because the link shows all their records.' : ' Shows the child’s lessons, grades and certificates.');
 
   const guess = guessCourseId(r.course);
   document.getElementById('ar-course').innerHTML = `<option value="">— choose LMS course —</option>` +
@@ -6269,6 +6280,13 @@ const CARD_HELD = {
   error: 'Issue it in Membership > Issue cards.',
 };
 
+const PARENT_HELD = {
+  off: 'Parent access is off. Switch it on in Membership > Settings, then create the link in Membership > Parents.',
+  limit: 'This student already has 5 links. Cancel one in Membership > Parents, then create a new one.',
+  error: 'Create it in Membership > Parents.',
+  not_emailed: 'The email didn’t go out. Copy this link now and send it to the parent. It won’t be shown again.',
+};
+
 async function submitApproveRegistration() {
   const id = parseInt(document.getElementById('ar-id').value);
   const fmt = document.getElementById('ar-format').value;
@@ -6282,6 +6300,7 @@ async function submitApproveRegistration() {
     class_timing:   document.getElementById('ar-timing').value.trim(),
     remarks:        document.getElementById('ar-remarks').value.trim(),
     send_welcome:   document.getElementById('ar-welcome').checked,
+    send_parent_link: document.getElementById('ar-parent').checked,
     amount:         document.getElementById('ar-amount').value === '' ? null : parseFloat(document.getElementById('ar-amount').value),
   };
   if (!body.course_id) { toast('Choose an LMS course first.', true); document.getElementById('ar-course').focus(); return; }
@@ -6303,11 +6322,13 @@ async function submitApproveRegistration() {
         <li>Enrolled in <strong>${e(res.course_title)}</strong>${body.payment_status === 'paid' ? ' (paid)' : ' (payment pending)'}</li>
         ${res.card && res.card.member_id ? `<li>${res.card.issued ? 'Classic member card issued' : 'Already a member'}: <strong>${e(res.card.member_id)}</strong></li>` : ''}
         ${res.welcome_sent ? '<li>Welcome email sent with login details</li>' : ''}
+        ${res.parent_link && res.parent_link.status === 'sent' ? `<li>Parent link emailed · ${e(r.parent_email)}</li>` : ''}
         ${body.cohort_id ? '<li>Class schedule &amp; Zoom link emailed</li>' : ''}
         ${res.calendar ? '<li>Classes being added to Google Calendar, with the student and teacher invited</li>' : ''}
         ${res.invoice && res.invoice.ok ? `<li>Invoice <strong>${e(res.invoice.number)}</strong> updated in Finance: RM${Number(res.invoice.amount).toLocaleString('en-MY', {minimumFractionDigits: 2})}</li>` : ''}
       </ul>
       ${res.card && res.card.held ? `<div style="background:var(--gold-dim);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px"><strong>No member card yet.</strong> ${CARD_HELD[res.card.held] || CARD_HELD.error}</div>` : ''}
+      ${res.parent_link && res.parent_link.status !== 'sent' ? `<div style="background:var(--gold-dim);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;overflow-wrap:anywhere"><strong>Parent link not emailed.</strong> ${PARENT_HELD[res.parent_link.status]}${res.parent_link.url ? `<br><br>${e(res.parent_link.url)}` : ''}</div>` : ''}
       ${res.invoice && !res.invoice.ok ? `<div style="background:var(--red-dim);color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px"><i class="fas fa-exclamation-triangle"></i> Student is enrolled, but the Finance invoice wasn't updated: ${e(res.invoice.message)}. Set the amount in Finance${res.invoice.number ? ' on ' + e(res.invoice.number) : ''}.</div>` : ''}
       ${res.temp_password ? `
         <label class="form-label">Message to send on WhatsApp</label>
@@ -9177,10 +9198,10 @@ async function triggerWelcomeReminders() {
   }
 }
 </script>
-<script src="/static/js/membership-admin.js?v=7"></script>
+<script src="/static/js/membership-admin.js?v=8"></script>
 <script src="/static/js/membership-rewards-admin.js?v=2"></script>
 <script src="/static/js/portfolio-review.js?v=1"></script>
-<script src="/static/js/membership-more-admin.js?v=1"></script>
+<script src="/static/js/membership-more-admin.js?v=2"></script>
 </body>
 </html>
 

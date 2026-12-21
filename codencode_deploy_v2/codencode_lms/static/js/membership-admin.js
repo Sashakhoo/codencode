@@ -127,7 +127,7 @@
   }
   function render() {
     root().innerHTML = `<div class="section-header mca-head"><div class="section-title">${T('mca.title')}</div></div>
-      <div class="mca-tabs" role="tablist">${['members', 'requests', 'offers', 'portfolios', 'intakes', 'parents', 'analytics', 'issue', 'settings', 'log'].map(t => `<button type="button" role="tab" aria-selected="${t === tab}" onclick="mca.tab('${t}')">${T('mca.' + t)}${t === 'requests' && mcaR.waiting() ? ` (${mcaR.waiting()})` : ''}</button>`).join('')}</div>
+      <div class="mca-tabs" role="tablist">${['members', 'requests', 'offers', 'portfolios', 'parents', 'analytics', 'issue', 'settings', 'log'].map(t => `<button type="button" role="tab" aria-selected="${t === tab}" onclick="mca.tab('${t}')">${T('mca.' + t)}${t === 'requests' && mcaR.waiting() ? ` (${mcaR.waiting()})` : ''}</button>`).join('')}</div>
       ${D.settings.enabled ? '' : `<div class="mca-note">${T('mca.off')}</div>`}<div id="mca-body">${TABS[tab]()}</div>`;
     if (tab === 'portfolios') mpReview.show($('mca-body'));
   }
@@ -165,7 +165,7 @@
           <td><b>${e(c.name)}</b><div class="mca-mut">${e(c.email)}</div></td><td>${c.courses.map(e).join('<br>')}</td><td>${verdict(c)}</td>
           <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || (c.verdict === 'review' && c.reasons.length === 1 && c.reasons[0] !== 'inactive')) ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
     },
-    settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'portfolio_open', 'priority_open', 'parent_access', 'auto_issue', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
+    settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'portfolio_open', 'parent_access', 'auto_issue', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
     log: () => table([T('mca.when'), T('mca.who'), T('mca.what'), T('mca.id'), T('mca.detail')], D.audit.map(a => `<tr><td class="mca-mut">${e(a.created_at)}</td><td>${e(a.actor)}</td><td>${T('mca.a.' + a.action)}</td><td>${e(a.member_id)}</td><td class="mca-mut">${e(a.detail)}</td></tr>`).join(''), T('mca.noLog')),
   };
   const membersTable = () => table([T('mca.member'), T('mca.id'), T('mca.tier'), T('mca.founding'), T('mca.status'), T('mca.since'), T('mca.actions')], memberRows(), T(D.members.length ? 'mca.noMatch' : 'mca.noMembers'));
