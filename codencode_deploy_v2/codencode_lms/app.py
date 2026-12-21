@@ -6493,6 +6493,43 @@ def _dedupe_assignments_by_title():
         app.logger.warning('Assignment dedupe skipped: %s', exc)
 
 
+def _dedupe_materials_by_filename():
+    """Same gunicorn multi-worker race as _dedupe_quizzes_by_title(), for
+    Material rows: two workers both check "does course X already have
+    pf-session-02.html" at nearly the same moment, both see no, and both
+    insert - producing two identical lesson materials (this is exactly
+    what happened right after the delete/resync fix shipped). Finds any
+    (course_id, filename) group with more than one row and keeps exactly
+    one: whichever copy a student has actually progressed on or resumed
+    into if any do (never discard real progress data), otherwise the
+    oldest. Never blocks startup."""
+    try:
+        from collections import defaultdict
+        groups = defaultdict(list)
+        for m in Material.query.all():
+            groups[(m.course_id, m.filename)].append(m)
+        removed = 0
+        for (_, _), rows in groups.items():
+            if len(rows) < 2:
+                continue
+            rows.sort(key=lambda m: (
+                -(MaterialProgress.query.filter_by(material_id=m.id).count()
+                  + LastLesson.query.filter_by(material_id=m.id).count()),
+                m.id))
+            for dup in rows[1:]:
+                MaterialProgress.query.filter_by(material_id=dup.id).delete()
+                LastLesson.query.filter_by(material_id=dup.id).delete()
+                Quiz.query.filter_by(gates_material_id=dup.id).update({'gates_material_id': None})
+                db.session.delete(dup)
+                removed += 1
+        if removed:
+            db.session.commit()
+            app.logger.info('Dedupe: removed %d duplicate material(s)', removed)
+    except Exception as exc:
+        db.session.rollback()
+        app.logger.warning('Material dedupe skipped: %s', exc)
+
+
 def _sync_bundled_materials():
     """uploads/ sits on Railway's persistent volume, which is mounted OVER
     whatever the Docker image has at that path - a file placed there via git
@@ -6754,6 +6791,7 @@ def api_resync_curriculum_materials():
     enforce_cybersecurity_curriculum_materials()
     seed_course_curriculum_materials()
     seed_embed_curriculum_materials()
+    _dedupe_materials_by_filename()
     return jsonify({'ok': True})
 
 
@@ -7526,6 +7564,7 @@ with app.app_context():
         seed_ml_homework_and_assignment()
         _dedupe_quizzes_by_title()
         _dedupe_assignments_by_title()
+        _dedupe_materials_by_filename()
     _start_scheduler()
 
 if __name__ == '__main__':
