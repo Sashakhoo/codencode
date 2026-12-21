@@ -85,7 +85,8 @@ main .wrap{padding-block:24px 48px}
 .notice{padding:14px 16px;border-radius:12px;margin-top:14px;font-size:14px}
 .notice.ok{background:var(--green-dim);color:var(--green3);margin-top:0}
 .notice.err{background:var(--red-dim);color:var(--red)}
-.tick{display:flex;align-items:center;gap:10px;margin:-4px 0 16px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:#f8fcfa;font-size:14px;cursor:pointer}
+.tick{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:#f8fcfa;font-size:14px;cursor:pointer}
+.tick[hidden]{display:none}
 .tick input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--green)}
 .hint{font-size:13px;color:var(--text-muted);margin:-8px 0 16px}
 @font-face{font-family:McScript;src:url(/static/fonts/Allura-Regular.ttf)}
@@ -210,11 +211,6 @@ const REF = new URLSearchParams(location.search).get('ref') || '';
 
 const VIEWS = {
   register: () => `<form id="f" novalidate>
-      ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
-      ${field(['Email address','电子邮箱','E-mel'], `<input class="form-input" name="email" type="email" required maxlength="150" autocomplete="email">`)}
-      ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
-      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions(true)}</select>`)}
-      <label class="tick"><input type="checkbox" name="foon_yew" value="1"><span>${tr(['I’m from Foon Yew Evening School','我是宽中夜校学员','Saya dari Foon Yew Evening School'])}</span></label>
       <label class="tick"><input type="checkbox" name="parent" value="1" id="isParent"><span>${tr(['I’m a parent registering my child','我是家长，为孩子报名','Saya ibu bapa yang mendaftarkan anak'])}</span></label>
       <div id="parentRows" hidden>
         ${field(['Parent’s name','家长姓名','Nama ibu bapa'], `<input class="form-input" name="parent_name" maxlength="80" disabled required autocomplete="name">`)}
@@ -222,6 +218,11 @@ const VIEWS = {
         ${field(['Parent’s WhatsApp (optional)','家长 WhatsApp（可选）','WhatsApp ibu bapa (pilihan)'], `<input class="form-input" name="parent_phone" type="tel" maxlength="30" disabled autocomplete="tel">`)}
         <p class="hint">${tr(['Once we confirm the class, we’ll email you a private link to see your child’s lessons, grades and certificates.','确认课程后，我们会将专属链接发送到您的邮箱，方便您查看孩子的课程、成绩和证书。','Selepas kelas disahkan, kami akan e-mel pautan peribadi untuk melihat pelajaran, gred dan sijil anak anda.'])}</p>
       </div>
+      ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
+      ${field(['Email address','电子邮箱','E-mel'], `<input class="form-input" name="email" type="email" required maxlength="150" autocomplete="email">`)}
+      ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
+      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions(true)}</select>`)}
+      <label class="tick" id="foonYew" hidden><input type="checkbox" name="foon_yew" value="1"><span>${tr(['I’m from Foon Yew Evening School','我是宽中夜校学员','Saya dari Foon Yew Evening School'])}</span></label>
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
       ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
@@ -338,7 +339,14 @@ function open(key) {
   $('back').onclick = () => { active = null; $('home').hidden = false; $('view').hidden = true; };
   const f = $('f');
   if (key === 'register') {
-    // For a parent, the boxes at the top are about the child.
+    // Foon Yew Evening School runs this course only.
+    const course = f.elements.course, foonYew = $('foonYew');
+    course.onchange = () => {
+      const intake = INTAKES.find(i => 'intake:' + i.id === course.value);
+      foonYew.hidden = !(intake ? intake.course : course.value).endsWith('AI for Workplace Productivity');
+      if (foonYew.hidden) f.elements.foon_yew.checked = false;
+    };
+    // For a parent, the name and email boxes are about the child.
     const box = $('isParent'), rows = $('parentRows');
     const child = {full_name:[['Full name','姓名','Nama penuh'],['Child’s full name','孩子姓名','Nama penuh anak'],'name'],
       email:[['Email address','电子邮箱','E-mel'],['Child’s email address','孩子的电子邮箱','E-mel anak'],'email']};
