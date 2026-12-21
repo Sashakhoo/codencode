@@ -3,7 +3,8 @@ Member Club phase 2: points, course credit, referrals, rewards and privileges
 =============================================================================
 Two balances, never mixed: points (spent on rewards) and course credit in sen
 (used by an admin against a course fee). Neither can be withdrawn as cash.
-A third record, lifetime points, can't be spent and only decides the tier.
+A third record, lifetime points, can't be spent and only decides the tier. Paid
+enrolments and completed courses add to it; bonuses don't.
 
 Nothing is earned, offered or shown until an admin sets it up and opens it.
 """
@@ -21,7 +22,7 @@ from sqlalchemy.orm import joinedload
 
 import membership as mc
 from membership import _audit, _bad, _digits, _norm
-from models import (db, to_myt, User, Course, Enrollment, Certificate, Membership, MembershipTier,
+from models import (db, to_myt, User, Course, Enrollment, Certificate, Membership, MembershipSetting, MembershipTier,
                     RewardRule, RewardTransaction, ReferralCode, Referral, MemberOffer, Redemption)
 
 # enrolment and completion are found automatically; event and achievement are
@@ -99,8 +100,8 @@ def balance(user_id, currency):
 def promote(m):
     """Move a member up to the tier their lifetime points reach. Never down:
     a tier an admin gave by hand stays until an admin changes it."""
-    codes, life = [c for c, _ in mc.TIERS], balance(m.user_id, 'tier')[0]
-    reached = max((c for c in codes if mc.TIER_POINTS[c] <= life), key=codes.index)
+    codes, life, reach = [c for c, _ in mc.TIERS], balance(m.user_id, 'tier')[0], mc.get_tier_points()
+    reached = max((c for c in codes if reach[c] <= life), key=codes.index)
     if codes.index(reached) > codes.index(m.tier.code):
         tier = MembershipTier.query.filter_by(code=reached).one()
         _audit('tier_changed', m.member_id, f'{m.tier.name} to {tier.name}, {life} lifetime points')
@@ -110,8 +111,9 @@ def promote(m):
 def _tier_progress(m):
     codes = [c for c, _ in mc.TIERS]
     after = codes[codes.index(m.tier.code) + 1:]
-    return {'lifetime': balance(m.user_id, 'tier')[0], 'per_hour': mc.TIER_POINTS_PER_HOUR,
-            'next': {'name': dict(mc.TIERS)[after[0]], 'at': mc.TIER_POINTS[after[0]]} if after else None}
+    return {'lifetime': balance(m.user_id, 'tier')[0],
+            'per_hour': sum(r.points for r in RewardRule.query if r.code in AUTO and r.is_active),
+            'next': {'name': dict(mc.TIERS)[after[0]], 'at': mc.get_tier_points()[after[0]]} if after else None}
 
 
 def _all_balances():
@@ -143,14 +145,15 @@ def _is_paid(e):
     return e.payment_status == 'paid' and e.payment_amount != 0
 
 
-def sync_pending():
-    """Propose points for enrolments and certificates since each rule was
-    switched on. source_key is unique, so nothing is proposed twice. A course
-    whose hours aren't set waits until they are."""
+def _earnings():
+    """(key, user id, rule, points, course, when, is new) for every paid
+    enrolment and released certificate of an active member that isn't in the
+    ledger yet. New means since the rule was switched on. key is unique in the
+    ledger, so nothing can be rewarded twice."""
     active = {m.user_id for m in Membership.query.filter_by(status='active')}
     paid = [e for e in Enrollment.query.options(joinedload(Enrollment.course)) if _is_paid(e)]
     paid_ids = {(e.student_id, e.course_id) for e in paid}
-    found = []
+    known = {k for (k,) in db.session.query(RewardTransaction.source_key).filter(RewardTransaction.kind.in_(AUTO))}
     for rule in RewardRule.query.filter(RewardRule.code.in_(AUTO), RewardRule.is_active.is_(True), RewardRule.points > 0):
         if rule.code == 'enrolment':
             rows = [(e.student_id, e.course, e.enrolled_at) for e in paid]
@@ -158,18 +161,29 @@ def sync_pending():
             rows = [(c.student_id, c.course, c.issued_at) for c in Certificate.query.options(
                 joinedload(Certificate.course)) if c.is_released and (c.student_id, c.course_id) in paid_ids]
         for uid, course, when in rows:
-            points = hour_points(rule.points, course.paid_hours) if course else 0
-            if points and uid in active and when and when >= rule.active_since:
-                found.append((f'{rule.code}:{uid}:{course.id}', uid, rule.code, points, course.title))
-    known = {k for (k,) in db.session.query(RewardTransaction.source_key).filter(
-        RewardTransaction.kind.in_(AUTO))} if found else set()
-    for key, uid, code, points, title in found:
-        if key in known:
-            continue
-        known.add(key)
-        db.session.add(RewardTransaction(user_id=uid, currency='points', amount=points, kind=code,
-                                         detail=title[:200], source_key=key))
-        mc._commit_ignoring_duplicate()
+            key = course and f'{rule.code}:{uid}:{course.id}'
+            if key and uid in active and key not in known:
+                known.add(key)
+                yield key, uid, rule.code, hour_points(rule.points, course.paid_hours), course, when, \
+                    bool(when and when >= rule.active_since)
+
+
+def _propose(key, uid, code, points, course):
+    db.session.add(RewardTransaction(user_id=uid, currency='points', amount=points, kind=code,
+                                     detail=course.title[:200], source_key=key))
+    mc._commit_ignoring_duplicate()
+
+
+def sync_pending():
+    """Propose points for everything new. A course whose hours aren't set waits
+    until they are. Older activity waits for an admin: see past_earnings()."""
+    for key, uid, code, points, course, _, new in list(_earnings()):
+        if new and points:
+            _propose(key, uid, code, points, course)
+
+
+def past_earnings():
+    return [e for e in _earnings() if not e[-1]]
 
 
 def _still_earned(row):
@@ -430,6 +444,8 @@ def init_app(app, student_required, admin_required):
             'rules': [rules[c] for c in RULES if c in rules],
             'balances': _all_balances(),
             'courses': [{'id': c.id, 'title': c.title, 'hours': c.paid_hours} for c in Course.query.order_by(Course.title)],
+            'past': [{'key': key, **who(uid), 'kind': code, 'amount': points, 'detail': course.title, 'on': _day(when)}
+                     for key, uid, code, points, course, when, _ in past_earnings()],
             'offers': [{**_offer_dict(o, names), 'is_published': o.is_published, 'quantity': o.quantity,
                         'per_member': o.per_member, 'per_year': o.per_year, 'voucher_days': o.voucher_days,
                         'claimed': used[o.id]} for o in MemberOffer.query.order_by(MemberOffer.id)],
@@ -511,8 +527,7 @@ def init_app(app, student_required, admin_required):
         for tid in sorted(set(ids)):
             t = _locked(RewardTransaction, id=tid, status='pending')
             m = t and _locked(Membership, user_id=t.user_id)      # so two approvals can't both miss a new tier
-            earned = _still_earned(t) if m and approve else None
-            if not m or (approve and (m.status != 'active' or not earned)):
+            if not m or (approve and (m.status != 'active' or not _still_earned(t))):
                 skipped += 1
                 continue
             t.status = 'approved' if approve else 'rejected'
@@ -521,13 +536,43 @@ def init_app(app, student_required, admin_required):
                 t.expires_on = _today() + timedelta(days=rules[t.kind].expires_days)
             _audit('points_approved' if approve else 'points_rejected', m.member_id,
                    f'{t.amount} points, {t.kind}: {t.detail}')
-            if approve and t.kind == 'completion':
-                _approved(t.user_id, 'tier', hour_points(mc.TIER_POINTS_PER_HOUR, earned.course.paid_hours),
-                          'completion', t.detail, f'tier:{t.user_id}:{earned.course_id}')
+            if approve:
+                _approved(t.user_id, 'tier', t.amount, t.kind, t.detail, f'tier:{t.source_key}')
                 promote(m)
             done += 1
         db.session.commit()
         return jsonify({'done': done, 'skipped': skipped})
+
+    @app.route('/api/admin/membership/points/past', methods=['POST'])
+    @admin_required
+    def api_admin_points_past():
+        """Move past courses the admin picked into Requests, where each still needs approval."""
+        keys = request.get_json().get('keys')
+        if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
+            return _bad('Select at least one entry')
+        picked = [e for e in past_earnings() if e[0] in set(keys) and e[3]]
+        for key, uid, code, points, course, *_ in picked:
+            _propose(key, uid, code, points, course)
+        _audit('past_added', None, f'{len(picked)} past entries sent to Requests')
+        db.session.commit()
+        return jsonify({'done': len(picked)})
+
+    @app.route('/api/admin/membership/tiers', methods=['PUT'])
+    @admin_required
+    def api_admin_tier_points():
+        data, before = request.get_json(), mc.get_tier_points()
+        premium, elite = data.get('premium'), data.get('elite')
+        if not _is_int(premium, 1, MAX_AMOUNT) or not _is_int(elite, 1, MAX_AMOUNT) or elite <= premium:
+            return _bad('Enter whole numbers, with Elite higher than Premium')
+        for code, points in (('premium', premium), ('elite', elite)):
+            if points != before[code]:
+                db.session.merge(MembershipSetting(key=f'tier_points:{code}', value=str(points)))
+                _audit('tier_points_changed', None, f'{dict(mc.TIERS)[code]}: {before[code]} to {points} lifetime points')
+        db.session.flush()
+        for m in Membership.query.filter_by(status='active').order_by(Membership.id).with_for_update().all():
+            promote(m)
+        db.session.commit()
+        return jsonify({'ok': True})
 
     @app.route('/api/admin/membership/students/<int:uid>/ledger', methods=['GET', 'POST'])
     @admin_required

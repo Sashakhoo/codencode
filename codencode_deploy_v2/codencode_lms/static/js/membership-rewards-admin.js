@@ -96,7 +96,15 @@
     'mcr.hoursHelp': ['Enter each course’s training hours, without breaks. A course with no hours earns no points. Changing the hours updates points still waiting in Requests, not approved ones.', '请输入每门课程的培训时数（不含休息）。未填写时数的课程不会产生积分。更改时数会更新“待处理”中的积分，已批准的不变。', 'Masukkan jam latihan setiap kursus, tanpa rehat. Kursus tanpa jam tidak memberi mata. Menukar jam mengemas kini mata yang menunggu di Permintaan, bukan yang telah diluluskan.'],
     'mcr.course': ['Course', '课程', 'Kursus'],
     'mcr.hoursOf': ['Hours: {t}', '课时：{t}', 'Jam: {t}'],
-    'mcr.autoTier': ['Members move up on their own when a completed course is approved: Premium at 2,800 lifetime points, Elite at 5,600. Each completed paid hour adds 100. They never move down on their own.', '批准完成课程后，会员会自动升级：累计积分达 2,800 升为 Premium，达 5,600 升为 Elite。每完成一个付费课时累计 100 分。系统不会自动降级。', 'Ahli naik peringkat secara automatik apabila kursus selesai diluluskan: Premium pada 2,800 mata sepanjang hayat, Elite pada 5,600. Setiap jam berbayar yang selesai menambah 100. Mereka tidak turun secara automatik.'],
+    'mcr.levels': ['Tier levels', '等级所需积分', 'Tahap peringkat'],
+    'mcr.levelsHelp': ['Lifetime points come from paid enrolments and completed courses, not from bonuses. Members move up on their own when they reach these levels. They never move down on their own.', '累计积分来自已付款报读和完成的课程，不包括额外奖励积分。会员达到以下积分后会自动升级，系统不会自动降级。', 'Mata sepanjang hayat datang daripada pendaftaran berbayar dan kursus selesai, bukan bonus. Ahli naik peringkat secara automatik apabila mencapai tahap ini. Mereka tidak turun secara automatik.'],
+    'mcr.levelOf': ['{t}: lifetime points needed', '{t}：所需累计积分', '{t}: mata sepanjang hayat diperlukan'],
+    'mcr.past': ['Past courses', '以往课程', 'Kursus lalu'],
+    'mcr.pastHelp': ['These enrolments and completed courses are from before the points rules were turned on. Nothing is given automatically. Tick the ones that should earn points and they will wait above for your approval.', '以下报读和完成记录早于积分规则开启的时间，系统不会自动给予积分。请勾选应获积分的记录，它们会移至上方等待您批准。', 'Pendaftaran dan kursus selesai ini berlaku sebelum peraturan mata dihidupkan. Tiada mata diberi secara automatik. Tandakan yang patut memperoleh mata dan ia akan menunggu kelulusan anda di atas.'],
+    'mcr.pastAdd': ['Send ticked to approval', '将勾选项送交批准', 'Hantar yang ditanda untuk kelulusan'],
+    'mcr.pastAll': ['Select all', '全选', 'Pilih semua'],
+    'mcr.pastNone': ['Tick at least one course.', '请至少勾选一项。', 'Tandakan sekurang-kurangnya satu.'],
+    'mcr.noHours': ['Set the course hours first', '请先设置课时', 'Tetapkan jam kursus dahulu'],
     'mcr.life': ['{n} lifetime points', '累计 {n} 积分', '{n} mata sepanjang hayat'],
     'mca.a.hours_changed': ['Course hours changed', '更改课时', 'Jam kursus diubah'],
     'mcr.r.enrolment': ['Paid course enrolment', '已付款报读课程', 'Pendaftaran kursus berbayar'],
@@ -164,8 +172,11 @@
         <td>${c.status === 'requested' ? row(btn(T('mcr.approve'), `mcaR.claim(${c.id},'approve')`, 'btn-primary'), btn(T('mcr.reject'), `mcaR.reject('claims',${c.id})`)) : row(c.status === 'approved' ? btn(T('mcr.use'), `mcaR.claim(${c.id},'use')`) : '', btn(T('mcr.cancelV'), `mcaR.reject('claims',${c.id})`))}</td></tr>`).join(''), T('mcr.noClaims'))}
       <h3 class="mca-h">${T('mcr.referrals')}</h3>${table([T('mcr.member'), T('mcr.newStudent'), T('mcr.date'), T('mcr.check2'), ''], r.referrals.map(f => `<tr><td>${who(f)}</td><td>${e(f.new_student)}<div class="mca-mut">${e(f.course)}</div></td><td>${f.on}</td><td>${tag(T('mcr.c.' + f.check), {ready: 'green', same_phone: 'gold', waiting: 'grey', unpaid: 'grey'}[f.check] || 'red')}</td>
         <td>${row(['ready', 'same_phone'].includes(f.check) ? btn(T('mcr.approve'), `mcaR.referral(${f.id})`, 'btn-primary') : '', btn(T('mcr.reject'), `mcaR.reject('referrals',${f.id})`))}</td></tr>`).join(''), T('mcr.noReferrals'))}
-      <div class="mca-row mca-h"><h3>${T('mcr.points')}</h3>${r.points.length > 1 ? btn(T('mcr.approveAll', {n: r.points.length}), 'mcaR.approveAll()') : ''}</div>${table([T('mcr.member'), T('mcr.for'), T('mcr.amount'), T('mcr.date'), ''], r.points.map(p => `<tr><td>${who(p)}</td><td>${T('mcr.r.' + p.kind)}<div class="mca-mut">${e(p.detail)}</div></td><td>${p.amount}</td><td>${p.on}</td><td>${row(btn(T('mcr.approve'), `mcaR.points([${p.id}],true)`, 'btn-primary'), btn(T('mcr.reject'), `mcaR.reject('points',${p.id})`))}</td></tr>`).join(''), T('mcr.noPoints'))}`;
+      <div class="mca-row mca-h"><h3>${T('mcr.points')}</h3>${r.points.length > 1 ? btn(T('mcr.approveAll', {n: r.points.length}), 'mcaR.approveAll()') : ''}</div>${table([T('mcr.member'), T('mcr.for'), T('mcr.amount'), T('mcr.date'), ''], r.points.map(p => `<tr><td>${who(p)}</td><td>${T('mcr.r.' + p.kind)}<div class="mca-mut">${e(p.detail)}</div></td><td>${p.amount}</td><td>${p.on}</td><td>${row(btn(T('mcr.approve'), `mcaR.points([${p.id}],true)`, 'btn-primary'), btn(T('mcr.reject'), `mcaR.reject('points',${p.id})`))}</td></tr>`).join(''), T('mcr.noPoints'))}${past(r.past)}`;
   };
+  const past = list => !list.length ? '' : `<form id="mcr-past" onsubmit="event.preventDefault();mcaR.past(this)"><h3 class="mca-h">${T('mcr.past')}</h3><p class="mca-mut mca-bar">${T('mcr.pastHelp')}</p>
+    <div class="mca-row mca-bar"><button class="btn btn-secondary btn-sm">${T('mcr.pastAdd')}</button>${list.some(p => p.amount) ? `<label class="mca-check"><input type="checkbox" onchange="this.form.querySelectorAll('[name=key]').forEach(b => b.checked = this.checked)"> ${T('mcr.pastAll')}</label>` : ''}</div>
+    ${table(['', T('mcr.member'), T('mcr.for'), T('mcr.amount'), T('mcr.date')], list.map(p => `<tr><td>${p.amount ? `<input type="checkbox" name="key" value="${p.key}" aria-label="${e(p.name)}: ${e(p.detail)}">` : ''}</td><td>${who(p)}</td><td>${T('mcr.r.' + p.kind)}<div class="mca-mut">${e(p.detail)}</div></td><td>${p.amount || `<span class="mca-mut">${T('mcr.noHours')}</span>`}</td><td>${p.on || '–'}</td></tr>`).join(''), '')}</form>`;
 
   TABS.offers = () => `<p class="mca-mut mca-bar">${T('mcr.offersHelp')}</p><div class="mca-bar"><button type="button" class="btn btn-primary" onclick="mcaR.offer()">${T('mcr.newOffer')}</button></div>
     ${table([T('mcr.title'), T('mcr.amount'), T('mcr.who'), T('mcr.claimed'), T('mcr.status'), ''], R().offers.map(o => `<tr><td><b>${e(o.title)}</b><div class="mca-mut">${T('mcr.cat.' + o.category)}</div></td><td>${o.points_cost || T('mcr.free')}</td>
@@ -219,7 +230,7 @@
     offer, balance,
     waiting: () => R().points.length + R().claims.filter(c => c.status === 'requested').length + R().referrals.filter(f => ['ready', 'same_phone'].includes(f.check)).length,
     rules: () => `<h3 class="mca-h">${T('mcr.rules')}</h3><p class="mca-mut mca-bar">${T('mcr.rulesHelp')}</p>${table([T('mcr.activity'), T('mcr.amount'), T('mcr.credit'), T('mcr.expires'), T('mcr.status'), ''], R().rules.map(r => `<tr><td>${T('mcr.r.' + r.code)}</td><td>${hourly(r.code) ? T('mcr.perHour', {n: r.points}) : r.points}</td><td>${r.code === 'referral' ? rm(r.credit_sen) : '–'}</td><td>${r.expires_days ? T('mcr.days', {n: r.expires_days}) : T('mcr.never')}</td><td>${r.is_active ? tag(T('mcr.on')) : tag(T('mcr.off'), 'grey')}</td><td>${btn(T('mcr.edit'), `mcaR.rule('${r.code}')`)}</td></tr>`).join(''), '')}
-      <p class="mca-mut mca-top">${T('mcr.autoTier')}</p>
+      <h3 class="mca-h">${T('mcr.levels')}</h3><p class="mca-mut mca-bar">${T('mcr.levelsHelp')}</p><form class="mca-row" style="align-items:end" onsubmit="event.preventDefault();mcaR.levels(this)">${data().tiers.filter(t => t.code !== 'classic').map(t => `<label class="mca-mut">${T('mcr.levelOf', {t: V(t.name)})}<input class="form-input" type="number" name="${t.code}" min="1" step="1" required value="${t.points}"></label>`).join('')}<button class="btn btn-secondary">${T('mcr.save')}</button></form>
       <h3 class="mca-h">${T('mcr.hours')}</h3><p class="mca-mut mca-bar">${T('mcr.hoursHelp')}</p>${table([T('mcr.course'), T('mcr.hours')], R().courses.map(c => `<tr><td>${e(c.title)}</td><td><input class="form-input mca-hrs" type="number" min="0.5" max="1000" step="any" value="${c.hours ?? ''}" aria-label="${T('mcr.hoursOf', {t: V(c.title)})}" onchange="mcaR.hours(${c.id}, this.value)"></td></tr>`).join(''), '')}`,
     hours: (id, v) => act(() => PUT(`${API}courses/${id}/hours`, {hours: v === '' ? null : +v})),
     rule: code => {
@@ -228,6 +239,11 @@
         ${code === 'referral' ? `<label>${T('mcr.creditRm')}<input class="form-input" type="number" name="credit" min="0" step="0.01" required value="${(r.credit_sen / 100).toFixed(2)}"></label>` : ''}
         <label>${T('mcr.expires')}<input class="form-input" type="number" name="days" min="0" max="3650" step="1" required value="${r.expires_days}"></label>${check('on', r.is_active, `<b>${T('mcr.ruleOn')}</b>`)}`,
         onOk: f => save(() => PUT(API + 'rules/' + code, {points: +f.elements.points.value, credit_sen: code === 'referral' ? sen(f.elements.credit.value) : 0, expires_days: +f.elements.days.value, is_active: f.elements.on.checked}))});
+    },
+    levels: f => act(() => PUT(API + 'tiers', {premium: +f.elements.premium.value, elite: +f.elements.elite.value})),
+    past: f => {
+      const keys = [...f.querySelectorAll('[name=key]:checked')].map(b => b.value);
+      return keys.length ? act(() => POST(API + 'points/past', {keys})) : toast(T('mcr.pastNone'), true);
     },
     claim: (id, action) => act(() => POST(`${API}claims/${id}`, {action})),
     points: async (ids, approve) => {

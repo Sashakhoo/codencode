@@ -71,13 +71,13 @@ def test_tiers_and_founding_member(admin, course):
     assert (me(b)['tier_code'], me(b)['founding']) == ('premium', True)
     mid, token = Membership.query.filter_by(user_id=b.id).one().id, token_of(b)
     url = f'/api/admin/membership/{mid}'
-    for body in ({'tier_id': tiers['elite']}, {'status': 'suspended'}, {'status': 'active'}):
+    for body in ({'tier_id': tiers['elite'], 'reason': 'Long-time student'}, {'status': 'suspended'}, {'status': 'active'}):
         assert admin.put(url, json=body).status_code == 200
     assert (me(b)['tier_code'], me(b)['founding']) == ('elite', True) and token_of(b) == token
     assert admin.put(url, json={'tier_id': 999}).status_code == 400
     assert admin.put(url, json={'founding': 'yes'}).status_code == 400
     for code in tiers:
-        admin.put(url, json={'tier_id': tiers[code]})
+        admin.put(url, json={'tier_id': tiers[code], 'reason': 'Test'})
         assert login(b).get('/api/membership/me/card.pdf').status_code == 200
 
 

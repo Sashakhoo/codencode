@@ -4,8 +4,8 @@ from datetime import date, datetime, timedelta
 import pytest
 
 import membership_rewards as mr
-from conftest import issue, make_user
-from models import db, Certificate, Course, Enrollment, Membership, MembershipAuditLog
+from conftest import issue, login, make_user
+from models import db, Certificate, Course, Enrollment, Membership, MembershipAuditLog, MembershipSetting
 from test_membership_rewards import A, claim, give, member, mine, offer, opened, rule  # noqa: F401 (fixtures)
 
 LATER = timedelta(minutes=1)
@@ -19,8 +19,8 @@ def new_course(hours):
 
 
 def enrol(u, c, **kw):
-    e = Enrollment(student_id=u.id, course_id=c.id, enrolled_at=datetime.utcnow() + LATER,
-                   **{'payment_status': 'paid', **kw})
+    e = Enrollment(student_id=u.id, course_id=c.id,
+                   **{'enrolled_at': datetime.utcnow() + LATER, 'payment_status': 'paid', **kw})
     db.session.add(e)
     db.session.commit()
     return e
@@ -83,12 +83,91 @@ def test_programme_example(rates, member):
     assert log == ['Classic to Premium, 2800 lifetime points', 'Premium to Elite, 5600 lifetime points']
 
 
-def test_enrolment_and_bonuses_do_not_count_towards_a_tier(rates, member):
-    enrol(member, new_course(100))
+def test_enrolment_counts_towards_a_tier_but_bonuses_do_not(rates, member):
+    enrol(member, new_course(14))
     assert decide(rates)['done'] == 1
+    assert (mine(member)['points']['balance'], mine(member)['tier']['lifetime']) == (420, 420)
     give(rates, member, 9000, kind='achievement', detail='Showcase')
-    assert mine(member)['points']['balance'] == 12000
-    assert mine(member)['tier']['lifetime'] == 0 and tier(member) == 'classic'
+    assert mine(member)['points']['balance'] == 9420
+    assert mine(member)['tier']['lifetime'] == 420 and tier(member) == 'classic'
+
+
+@pytest.mark.parametrize('kw', [{'payment_method': 'HRD Corp'}, {'payment_method': 'Company', 'payment_amount': 1500}])
+def test_company_and_hrd_places_earn(rates, member, kw):
+    c = new_course(14)
+    enrol(member, c, **kw)
+    finish(member, c)
+    assert decide(rates)['done'] == 2 and mine(member)['tier']['lifetime'] == 1400
+
+
+@pytest.fixture
+def normal_levels():
+    yield
+    MembershipSetting.query.filter(MembershipSetting.key.like('tier_points:%')).delete()
+    db.session.commit()
+
+
+def levels(admin, premium, elite):
+    return admin.put(A + 'tiers', json={'premium': premium, 'elite': elite}).status_code
+
+
+def test_tier_levels_can_be_changed(rates, member, normal_levels):
+    study(rates, member)
+    for bad in ((0, 5600), (2800, 2800), (5600, 2800), ('1400', 5600), (True, 5600), (None, None)):
+        assert levels(rates, *bad) == 400, bad
+    assert tier(member) == 'classic'
+    assert levels(rates, 1400, 3000) == 200 and tier(member) == 'premium'      # already has enough points
+    assert mine(member)['tier']['next'] == {'name': 'Elite', 'at': 3000}
+    assert levels(rates, 9000, 9999) == 200 and tier(member) == 'premium'      # never down
+    assert {t['code']: t['points'] for t in rates.get('/api/admin/membership').json['tiers']} == {
+        'classic': 0, 'premium': 9000, 'elite': 9999}
+    assert MembershipAuditLog.query.filter_by(action='tier_points_changed').count() == 4
+
+
+def test_points_per_hour_can_be_changed(opened, member):
+    assert mine(member)['tier']['per_hour'] == 0
+    rule(opened, 'enrolment', points=10)
+    rule(opened, 'completion', points=40)
+    study(opened, member, 10)
+    assert mine(member)['tier']['per_hour'] == 50 and mine(member)['tier']['lifetime'] == 500
+
+
+def test_manual_tier_change_needs_a_reason(rates, member):
+    d = rates.get('/api/admin/membership').json
+    elite = next(t['id'] for t in d['tiers'] if t['code'] == 'elite')
+    url = f"/api/admin/membership/{d['members'][0]['id']}"
+    for reason in ({}, {'reason': '  '}):
+        assert rates.put(url, json={'tier_id': elite, **reason}).status_code == 400
+    assert tier(member) == 'classic'
+    assert rates.put(url, json={'tier_id': elite, 'reason': 'Helped at our event'}).status_code == 200
+    log = MembershipAuditLog.query.filter_by(action='tier_changed').one()
+    assert log.detail == 'Classic to Elite: Helped at our event' and log.actor_name and log.created_at
+
+
+def test_past_courses_wait_for_the_owner(opened, member):
+    old = datetime.utcnow() - timedelta(days=90)
+    c, blank = new_course(14), new_course(None)
+    enrol(member, c, enrolled_at=old)
+    enrol(member, blank, enrolled_at=old)
+    db.session.add(Certificate(student_id=member.id, course_id=c.id, cert_number='P-1', issued_at=old,
+                               certificate_date=old.date()))
+    db.session.commit()
+    past = lambda: opened.get(A + 'rewards').json['past']
+    send = lambda keys: opened.post(A + 'points/past', json={'keys': keys})
+    assert past() == []                                   # no rates yet
+    rule(opened, 'enrolment', points=30)
+    rule(opened, 'completion', points=70)
+    mine_only = [p for p in past() if int(p['key'].split(':')[2]) in (c.id, blank.id)]
+    assert sorted(p['amount'] for p in mine_only) == [0, 420, 980]
+    assert waiting(opened) == [] and mine(member)['tier']['lifetime'] == 0
+    assert send([]).status_code == 400 and send('x').status_code == 400
+    keys = [p['key'] for p in mine_only]
+    assert send(keys + ['enrolment:999:999']).json == {'done': 2}          # no hours: not sent
+    assert send(keys).json == {'done': 0} and len(waiting(opened)) == 2
+    assert [p['amount'] for p in past() if p['key'] in keys] == [0]
+    assert decide(opened)['done'] == 2 and mine(member)['tier']['lifetime'] == 1400
+    assert login(member).post(A + 'points/past', json={'keys': keys}).status_code in (302, 401, 403)
+    assert login(member).put(A + 'tiers', json={'premium': 1, 'elite': 2}).status_code in (302, 401, 403)
 
 
 def test_rejected_completion_gives_nothing(rates, member):
@@ -150,5 +229,4 @@ def test_lifetime_points_can_be_corrected(rates, member):
 
 
 def test_students_cannot_set_hours(member):
-    from conftest import login
     assert login(member).put(A + 'courses/1/hours', json={'hours': 5}).status_code in (302, 401, 403)

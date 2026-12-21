@@ -17,6 +17,10 @@
     'mca.tier': ['Tier', '等级', 'Peringkat'],
     'mca.founding': ['Founding Member', '创始会员', 'Ahli Pengasas'],
     'mca.foundingText': ['A permanent mark, kept through tier changes.', '永久身份标识，更改等级后仍会保留。', 'Pengiktirafan kekal, dikekalkan walaupun peringkat berubah.'],
+    'mca.qTier': ['Change {name} to {t}?', '将 {name} 更改为 {t}？', 'Tukar {name} kepada {t}?'],
+    'mca.changeTier': ['Change tier', '更改等级', 'Tukar peringkat'],
+    'mca.a.tier_points_changed': ['Tier level changed', '更改等级所需积分', 'Mata peringkat ditukar'],
+    'mca.a.past_added': ['Past courses sent to Requests', '以往课程已转至待处理', 'Kursus lalu dihantar ke Permintaan'],
     'mca.a.founding_added': ['Made Founding Member', '设为创始会员', 'Dijadikan Ahli Pengasas'],
     'mca.a.founding_removed': ['Founding Member removed', '取消创始会员', 'Ahli Pengasas dibuang'],
     'mca.status': ['Status', '状态', 'Status'],
@@ -136,7 +140,7 @@
     const q = query.trim().toLowerCase();
     return D.members.filter(m => !q || `${m.name} ${m.email} ${m.member_id}`.toLowerCase().includes(q)).map(m => `<tr>
       <td><b>${e(m.name)}</b><div class="mca-mut">${e(m.email)}</div></td><td>${e(m.member_id)}</td>
-      <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this.value)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select><div class="mca-mut">${T('mcr.life', {n: (D.r.balances[m.student_id] || {tier: 0}).tier})}</div></td>
+      <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select><div class="mca-mut">${T('mcr.life', {n: (D.r.balances[m.student_id] || {tier: 0}).tier})}</div></td>
       <td><input type="checkbox" aria-label="${T('mca.founding')}: ${e(m.name)}" ${m.founding ? 'checked' : ''} onchange="mca.founding(${m.id}, this.checked)"></td>
       <td>${m.status === 'active' ? tag(T('mca.active')) : tag(T('mca.suspended'), 'red')}</td><td>${e(m.since)}</td>
       <td><div class="mca-row">${btn(T('mca.lessons'), `mca.lessons(${m.student_id})`)}${btn(T('mcr.balance'), `mcaR.balance(${m.student_id})`)}${btn(T('mca.newQr'), `mca.qr(${m.id})`)}${m.status === 'active' ? btn(T('mca.suspend'), `mca.suspend(${m.id})`) : btn(T('mca.reactivate'), `mca.reactivate(${m.id})`)}</div></td></tr>`).join('');
@@ -210,7 +214,13 @@
     showMembers: on => { showMembers = on; render(); },
     issue: () => ask({title: T('mca.qIssue', {n: picked.size}), text: T('mca.qIssueText'), ok: T(picked.size === 1 ? 'mca.issue1' : 'mca.issueN', {n: picked.size}), body: issueFields(), onOk: f => issue([...picked], chosen(f))}),
     anyway: id => ask({title: T('mca.qAnyway', {name: V(D.candidates.find(c => c.student_id === id).name)}), text: T('mca.qAnywayText'), ok: T('mca.issue1'), body: issueFields(), onOk: f => issue([id], {...chosen(f), confirm_flagged: true})}),
-    tier: (id, v) => act(() => PUT(`/api/admin/membership/${id}`, {tier_id: +v})),
+    tier: (id, box) => {
+      const m = member(id), to = +box.value;
+      box.value = m.tier_id;               // stays as it was until the change is saved
+      ask({title: T('mca.qTier', {name: V(m.name), t: V(D.tiers.find(t => t.id === to).name)}), ok: T('mca.changeTier'),
+        body: `<label>${T('mca.reason')}<input class="form-input" name="reason" maxlength="300" required></label>`,
+        onOk: async f => { await PUT(`/api/admin/membership/${id}`, {tier_id: to, reason: f.elements.reason.value}); toast(T('mca.saved')); await load(); }});
+    },
     founding: (id, on) => act(() => PUT(`/api/admin/membership/${id}`, {founding: on})),
     reactivate: id => act(() => PUT(`/api/admin/membership/${id}`, {status: 'active'})),
     suspend: id => ask({title: T('mca.qSuspend', {name: V(member(id).name)}), text: T('mca.qSuspendText'), ok: T('mca.suspend'),

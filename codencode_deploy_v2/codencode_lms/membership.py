@@ -41,9 +41,8 @@ _LAST_NUMBER = 'last_member_number'
 
 # Lowest to highest. New members start on the first one.
 TIERS = (('classic', 'Classic'), ('premium', 'Premium'), ('elite', 'Elite'))
-# Lifetime points that reach each tier, and what one completed paid hour adds.
+# Lifetime points that reach each tier until an admin changes them in Settings.
 TIER_POINTS = {'classic': 0, 'premium': 2800, 'elite': 5600}
-TIER_POINTS_PER_HOUR = 100
 # Printed card: lighter corner, darker corner. Keep in step with membership.css.
 CARD_COLOURS = {'classic': ('#0F4530', '#041C13'), 'premium': ('#1D3557', '#0E1B2E'),
                 'elite': ('#262626', '#0D0D0D')}
@@ -76,6 +75,11 @@ def _commit_ignoring_duplicate():
 def get_settings():
     stored = {s.key: s.value for s in MembershipSetting.query.all()}
     return {k: (stored[k] == '1' if k in stored else default) for k, default in BOOL_SETTINGS.items()}
+
+
+def get_tier_points():
+    stored = {s.key: s.value for s in MembershipSetting.query.filter(MembershipSetting.key.like('tier_points:%'))}
+    return {code: int(stored.get(f'tier_points:{code}', default)) for code, default in TIER_POINTS.items()}
 
 
 def is_enabled():
@@ -543,9 +547,10 @@ def init_app(app, student_required, admin_required, csv_safe):
             rows.append({**_member_dict(m), 'id': m.id, 'student_id': m.user_id, 'name': m.user.name,
                          'email': m.user.email, 'tier_id': m.tier_id,
                          'card_version': card.version if card else None})
+        reach = get_tier_points()
         return jsonify({
             'settings': get_settings(), 'members': rows, 'candidates': build_candidates(),
-            'tiers': [t.to_dict() for t in MembershipTier.query.order_by(MembershipTier.id)],
+            'tiers': [{**t.to_dict(), 'points': reach[t.code]} for t in MembershipTier.query.order_by(MembershipTier.id)],
             'audit': [a.to_dict() for a in MembershipAuditLog.query
                       .order_by(MembershipAuditLog.id.desc()).limit(50)],
         })
@@ -584,6 +589,9 @@ def init_app(app, student_required, admin_required, csv_safe):
             tier = db.session.get(MembershipTier, data['tier_id'] or 0)
             if not tier:
                 return _bad('Unknown tier')
+        reason = str(data.get('reason') or '').strip()
+        if tier and tier.id != m.tier_id and not reason:
+            return _bad('Enter a reason for changing the tier')
         if 'founding' in data and type(data['founding']) is not bool:
             return _bad('founding must be true or false')
         if data.get('founding', m.is_founding) != m.is_founding:
@@ -591,10 +599,9 @@ def init_app(app, student_required, admin_required, csv_safe):
             _audit('founding_added' if m.is_founding else 'founding_removed', m.member_id)
         if data.get('status', m.status) != m.status:
             m.status = data['status']
-            _audit('suspended' if m.status == 'suspended' else 'reactivated', m.member_id,
-                   str(data.get('reason') or ''))
+            _audit('suspended' if m.status == 'suspended' else 'reactivated', m.member_id, reason)
         if tier and tier.id != m.tier_id:
-            _audit('tier_changed', m.member_id, f'{m.tier.name} to {tier.name}')
+            _audit('tier_changed', m.member_id, f'{m.tier.name} to {tier.name}: {reason}')
             m.tier_id = tier.id
         db.session.commit()
         return jsonify({'ok': True})

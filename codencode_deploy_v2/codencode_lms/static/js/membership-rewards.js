@@ -11,7 +11,8 @@
     'mr.toNext': ['{n} more to reach {t}', '再获 {n} 分即可升级至 {t}', '{n} lagi untuk mencapai {t}'],
     'mr.nextSoon': ['You have enough points for {t}. We’ll update your tier.', '您的积分已达 {t} 等级，我们会为您更新。', 'Mata anda mencukupi untuk {t}. Kami akan mengemas kini peringkat anda.'],
     'mr.topTier': ['You’re on our highest tier.', '您已达到最高等级。', 'Anda berada di peringkat tertinggi.'],
-    'mr.lifeHelp': ['You earn {n} for every paid course hour you complete. Claiming rewards never lowers your lifetime points or your tier.', '每完成一个付费课时可获 {n} 分。兑换奖励不会减少累计积分，也不会影响您的等级。', 'Anda memperoleh {n} bagi setiap jam kursus berbayar yang diselesaikan. Menuntut ganjaran tidak mengurangkan mata sepanjang hayat atau peringkat anda.'],
+    'mr.lifeEarn': ['You earn {n} for every paid course hour: part when you enrol and the rest when you complete the course.', '每个付费课时可获 {n} 分：报读时获得一部分，完成课程后获得其余部分。', 'Anda memperoleh {n} bagi setiap jam kursus berbayar: sebahagian semasa mendaftar dan selebihnya apabila kursus selesai.'],
+    'mr.lifeHelp': ['Claiming rewards never lowers your lifetime points or your tier.', '兑换奖励不会减少累计积分，也不会影响您的等级。', 'Menuntut ganjaran tidak mengurangkan mata sepanjang hayat atau peringkat anda.'],
     'mr.catalogue': ['Rewards', '奖励', 'Ganjaran'],
     'mr.privileges': ['Your privileges', '您的礼遇', 'Keistimewaan anda'],
     'mr.noRewards': ['No rewards are available right now. Your points stay in your balance.', '目前暂无可兑换的奖励，您的积分会保留在余额中。', 'Tiada ganjaran buat masa ini. Mata anda kekal dalam baki.'],
@@ -125,7 +126,7 @@
     const {lifetime, next, per_hour} = R.tier, left = next ? next.at - lifetime : 0;
     return `<div class="mc-sheet"><h2>${T('mr.life')}: ${num(lifetime)}</h2>
       ${next ? `<progress class="mc-prog" max="${next.at}" value="${lifetime}" aria-label="${T('mr.life')}"></progress>` : ''}
-      <p><b>${!next ? T('mr.topTier') : left > 0 ? T('mr.toNext', {n: num(left), t: next.name}) : T('mr.nextSoon', {t: next.name})}</b></p><p class="mc-mut">${T('mr.lifeHelp', {n: per_hour})}</p></div>`;
+      <p><b>${!next ? T('mr.topTier') : left > 0 ? T('mr.toNext', {n: num(left), t: next.name}) : T('mr.nextSoon', {t: next.name})}</b></p><p class="mc-mut">${per_hour ? T('mr.lifeEarn', {n: per_hour}) + ' ' : ''}${T('mr.lifeHelp')}</p></div>`;
   }
 
   const PAGES = {
