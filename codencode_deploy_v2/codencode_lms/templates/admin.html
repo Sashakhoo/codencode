@@ -3050,6 +3050,7 @@
       .dashboard-hero h1 { font-size: 24px !important; }
     }
   </style>
+  <link rel="stylesheet" href="/static/css/membership-admin.css?v=2" />
 </head>
 <body>
 <div id="app">
@@ -3104,6 +3105,13 @@
       </div>
       <div class="nav-item" onclick="showView('course-feedback')">
         <i class="fas fa-star"></i> <span>Course Feedback</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section admin-only">
+      <div class="sidebar-section-label" data-i18n="mca.title">Membership</div>
+      <div class="nav-item" onclick="showView('membership')">
+        <i class="fas fa-crown"></i> <span data-i18n="mca.title">Membership</span>
       </div>
     </div>
 
@@ -3467,6 +3475,7 @@
               <option value="cancelled">Cancelled</option>
               <option value="all">All</option>
             </select>
+            <button class="btn btn-secondary btn-sm" onclick="openTidy()"><i class="fas fa-broom"></i> Tidy student details</button>
           </div>
         </div>
         <div class="card">
@@ -3478,6 +3487,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Filled by static/js/membership-admin.js -->
+      <div id="view-membership" class="view"></div>
 
       <div id="view-corporate" class="view">
         <div class="section-header" style="margin-bottom:20px">
@@ -3637,7 +3649,7 @@
         <input class="form-input" id="s-password" type="password" placeholder="CNC1234" />
       </div>
       <div class="form-group">
-        <label class="form-label" data-i18n="lbl.phoneNumber">Phone Number</label>
+        <label class="form-label"><span data-i18n="lbl.phoneNumber">Phone Number</span> *</label>
         <input class="form-input" id="s-phone" placeholder="012-3456789" />
       </div>
       <div class="form-group">
@@ -3899,6 +3911,13 @@
 </div>
 
 <!-- Approve & enrol a registration -->
+<div class="modal-overlay" id="modal-tidy" onclick="if(event.target===this)closeModal('modal-tidy')">
+  <div class="modal-box" style="max-height:92vh;overflow-y:auto;max-width:760px">
+    <div class="modal-title">Tidy student details</div>
+    <div id="tidy-body"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-approve-reg" onclick="if(event.target===this)closeModal('modal-approve-reg')">
   <div class="modal-box" style="max-height:92vh;overflow-y:auto">
     <div class="modal-title" id="ar-title">Approve &amp; enrol</div>
@@ -4733,7 +4752,7 @@ const I18N = { en: {
     "aerr.ratingRequired": "An event rating is required",
     "aerr.maxAttempts": "Maximum attempts reached",
     "aerr.invalidLang": "Invalid language",
-    "ac.delStudent": "Permanently delete student \"{v}\" and all their enrollments? This cannot be undone.",
+    "ac.delStudent": "Permanently delete student \"{v}\" and all their records? This includes enrollments, attendance, submissions, grades, certificates, payment records, discussion posts and membership. This cannot be undone.",
     "ac.delCourse": "Permanently delete course \"{v}\" and all its enrollments? This cannot be undone.",
     "ac.delLabel": "Delete {v}? This cannot be undone.",
     "ac.aiWorkplace": "This will create/reuse the \"AI for Workplace\" workshop run and register every current student as an attendee (except the named exceptions). Safe to run more than once. Continue?",
@@ -5165,7 +5184,7 @@ const I18N = { en: {
     "aerr.ratingRequired": "请填写活动评分",
     "aerr.maxAttempts": "已达到最大尝试次数",
     "aerr.invalidLang": "语言无效",
-    "ac.delStudent": "永久删除学生「{v}」及其所有报名记录？此操作无法撤销。",
+    "ac.delStudent": "永久删除学生「{v}」及其所有记录？包括报名、出席、作业、成绩、证书、付款记录、讨论帖子及会籍。此操作无法撤销。",
     "ac.delCourse": "永久删除课程「{v}」及其所有报名记录？此操作无法撤销。",
     "ac.delLabel": "删除 {v}？此操作无法撤销。",
     "ac.aiWorkplace": "这将创建／复用「AI for Workplace」工作坊场次，并把当前所有学生（除已列明的例外者）登记为参与者。可多次运行。是否继续？",
@@ -5597,7 +5616,7 @@ const I18N = { en: {
     "aerr.ratingRequired": "Penilaian acara diperlukan",
     "aerr.maxAttempts": "Bilangan percubaan maksimum dicapai",
     "aerr.invalidLang": "Bahasa tidak sah",
-    "ac.delStudent": "Padam pelajar \"{v}\" dan semua pendaftarannya secara kekal? Ini tidak boleh dibatalkan.",
+    "ac.delStudent": "Padam pelajar \"{v}\" dan semua rekodnya secara kekal? Ini termasuk pendaftaran, kehadiran, tugasan, gred, sijil, rekod bayaran, hantaran perbincangan dan keahlian. Ini tidak boleh dibatalkan.",
     "ac.delCourse": "Padam kursus \"{v}\" dan semua pendaftarannya secara kekal? Ini tidak boleh dibatalkan.",
     "ac.delLabel": "Padam {v}? Ini tidak boleh dibatalkan.",
     "ac.aiWorkplace": "Ini akan cipta/guna semula sesi bengkel \"AI for Workplace\" dan daftar setiap pelajar semasa sebagai peserta (kecuali pengecualian yang dinamakan). Selamat dijalankan berkali-kali. Teruskan?",
@@ -5865,7 +5884,8 @@ const VIEW_TITLES = {
   'workshop-run-detail': ['Run Detail',  'Attendees & feedback'],
   announcements: ['Announcements',    'Send announcements to students'],
   sessions:      ['Sessions',         'View all scheduled sessions'],
-  registrations: ['Registrations',    'Sign-ups from /register and the Form Portal'],
+  registrations: ['Registrations',    'Sign-ups from the Form Portal'],
+  membership:    ['Membership',        'Member Club cards, members and settings'],
   corporate:     ['Corporate Enquiries', 'Company training requests from the Form Portal'],
   'course-feedback': ['Course Feedback', 'Ratings and comments from the Form Portal'],
   certificates:  ['Certificates',     'Issue & manage student certificates'],
@@ -5961,6 +5981,7 @@ function showView(name) {
   if (name === 'workshops')     loadWorkshopCatalogue();
   if (name === 'workshop-runs') loadUpcomingRuns();
   if (name === 'registrations') loadRegistrations();
+  if (name === 'membership')    loadMembershipAdmin();
   if (name === 'corporate')     loadCorporateEnquiries();
   if (name === 'course-feedback') loadCourseFeedback();
 }
@@ -6022,7 +6043,7 @@ function renderRegistrations() {
     </div><div class="stat-icon"><i class="fas ${icon}"></i></div></div>
     <div class="stat-hint">${hint}</div></button>`;
   document.getElementById('reg-stats').innerHTML =
-    card('all', 'Total registrations', rows.length, 'fa-inbox', 'From /register and the Form Portal') +
+    card('all', 'Total registrations', rows.length, 'fa-inbox', 'From the Form Portal') +
     card('new', 'Pending', count('new'), 'fa-hourglass-half', 'Waiting for you to approve', 'var(--gold)') +
     card('enrolled', 'Enrolled', count('enrolled'), 'fa-user-check', 'Account created & enrolled', 'var(--green)') +
     card('cancelled', 'Cancelled', count('cancelled'), 'fa-ban', 'Not going ahead');
@@ -6049,7 +6070,7 @@ function renderRegistrations() {
       : (r.user_id ? `<button class="btn btn-secondary btn-sm" onclick="openRegistrationStudent(${r.user_id})"><i class="fas fa-user"></i> View student</button>` : '');
     return `
       <tr>
-        <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${e(r.submitted_at)}<div style="font-size:10px">${r.source === 'portal' ? 'Portal' : '/register'}</div></td>
+        <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${e(r.submitted_at)}<div style="font-size:10px">${r.source === 'portal' ? 'Portal' : 'Old form'}</div></td>
         <td><div style="font-weight:600">${e(r.full_name)}</div>${sub(r.email)}${sub(r.whatsapp)}
           ${r.existing_user_id && st !== 'enrolled' ? `<div style="font-size:11px;color:var(--gold);margin-top:2px"><i class="fas fa-exclamation-circle"></i> Already has a login</div>` : ''}</td>
         <td>${e(r.course || '—')}${sub(r.location)}${sub(r.timing)}${sub(r.class_format)}
@@ -6136,7 +6157,7 @@ async function openApproveRegistration(id) {
   document.getElementById('ar-remarks').value = '';
   const amt = document.getElementById('ar-amount');
   amt.value = ''; delete amt.dataset.touched;
-  fillApproveAmount();
+  await fillApproveAmount();
   document.getElementById('ar-form').style.display = 'block';
   document.getElementById('ar-result').style.display = 'none';
   document.getElementById('ar-submit').disabled = false;
@@ -6145,27 +6166,21 @@ async function openApproveRegistration(id) {
   openModal('modal-approve-reg');
 }
 
-// Default invoice amounts (RM). Half-day courses have none: type it in.
-function defaultCourseFee(title, format) {
-  const t = (title || '').toLowerCase();
-  const isPython = t.includes('python');
-  const isML = t.includes('machine learning') || /\bml\b/.test(t);
-  if (isPython && isML) return [2500, 'Python + ML bundle'];
-  if (isPython && format === '5v1') return [250, 'Python 5 vs 1 class, first month (RM875 if paying one-time)'];
-  if (t.includes('python intermediate')) return [1128, 'Python Intermediate'];
-  if (isPython) return [1128, 'Python'];
-  if (t.includes('cyber')) return [1128, 'Cybersecurity'];
-  if (t.includes('vibe')) return [1128, 'Vibe Coding'];
-  if (isML) return [1500, 'Machine Learning'];
-  return [null, ''];
-}
-
-function fillApproveAmount() {
+// Prices come from standards.py on the server.
+let approveFeeRequest = 0;
+async function fillApproveAmount() {
   const amt = document.getElementById('ar-amount');
   const hint = document.getElementById('ar-amount-hint');
   const sel = document.getElementById('ar-course');
-  const title = sel.selectedOptions[0] && sel.value ? sel.selectedOptions[0].text : '';
-  const [fee, label] = defaultCourseFee(title, document.getElementById('ar-format').value);
+  const reg = (S.registrations || []).find(x => x.id === parseInt(document.getElementById('ar-id').value));
+  const picked = (reg && reg.course) || '';
+  // A bundle is enrolled one course at a time but priced as a whole.
+  const title = !sel.value ? '' : /bundle/i.test(picked) ? picked : sel.selectedOptions[0].text;
+  const turn = ++approveFeeRequest;
+  const {fee, label} = title
+    ? await GET('/api/admin/standard-fee?' + new URLSearchParams({title, class_format: document.getElementById('ar-format').value})).catch(() => ({fee: null}))
+    : {fee: null};
+  if (turn !== approveFeeRequest) return;      // the choice changed meanwhile
   if (!amt.dataset.touched) amt.value = fee == null ? '' : fee;
   hint.textContent = fee == null
     ? 'No standard price for this course. Type the amount, or leave blank to set it in Finance.'
@@ -6203,6 +6218,15 @@ function applyApproveCohort() {
   if (c.teacher_id) document.getElementById('ar-teacher').value = String(c.teacher_id);
 }
 
+// Why a card was not issued on approval.
+const CARD_HELD = {
+  missing: 'A valid phone number is needed. Add it to the student, then use Membership > Issue cards.',
+  duplicate: 'Another student has the same name or IC number. Check them in Membership > Issue cards.',
+  review: 'The phone number is shared with another student. Confirm it in Membership > Issue cards.',
+  not_paid: 'Only paid students are eligible. Issue it in Membership > Issue cards once payment is in.',
+  error: 'Issue it in Membership > Issue cards.',
+};
+
 async function submitApproveRegistration() {
   const id = parseInt(document.getElementById('ar-id').value);
   const fmt = document.getElementById('ar-format').value;
@@ -6235,11 +6259,13 @@ async function submitApproveRegistration() {
       <ul style="margin:0 0 14px;padding-left:18px;line-height:1.8;font-size:13px">
         <li>${res.account_created ? 'Created student account' : 'Used their existing account'} · ${e(r.email)}</li>
         <li>Enrolled in <strong>${e(res.course_title)}</strong>${body.payment_status === 'paid' ? ' (paid)' : ' (payment pending)'}</li>
+        ${res.card && res.card.member_id ? `<li>${res.card.issued ? 'Classic member card issued' : 'Already a member'}: <strong>${e(res.card.member_id)}</strong></li>` : ''}
         ${res.welcome_sent ? '<li>Welcome email sent with login details</li>' : ''}
         ${body.cohort_id ? '<li>Class schedule &amp; Zoom link emailed</li>' : ''}
         ${res.calendar ? '<li>Classes being added to Google Calendar, with the student and teacher invited</li>' : ''}
         ${res.invoice && res.invoice.ok ? `<li>Invoice <strong>${e(res.invoice.number)}</strong> updated in Finance: RM${Number(res.invoice.amount).toLocaleString('en-MY', {minimumFractionDigits: 2})}</li>` : ''}
       </ul>
+      ${res.card && res.card.held ? `<div style="background:var(--gold-dim);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px"><strong>No member card yet.</strong> ${CARD_HELD[res.card.held] || CARD_HELD.error}</div>` : ''}
       ${res.invoice && !res.invoice.ok ? `<div style="background:var(--red-dim);color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px"><i class="fas fa-exclamation-triangle"></i> Student is enrolled, but the Finance invoice wasn't updated: ${e(res.invoice.message)}. Set the amount in Finance${res.invoice.number ? ' on ' + e(res.invoice.number) : ''}.</div>` : ''}
       ${res.temp_password ? `
         <label class="form-label">Message to send on WhatsApp</label>
@@ -6258,6 +6284,38 @@ async function submitApproveRegistration() {
     toast(err.message, true);
     btn.disabled = false;
   }
+}
+
+// One-time tidy-up: preview every change, then save only the ticked ones.
+let tidyChanges = [];
+function renderTidy(d) {
+  tidyChanges = d.changes;
+  const e = escHtml;
+  document.getElementById('tidy-body').innerHTML = `
+    <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">Nothing is saved until you press Save. Untick anything you want to keep as it is. A new name also shows on that student's certificates and member card.</p>
+    ${d.changes.length ? `<div class="table-wrap"><table><thead><tr><th style="width:36px"><input type="checkbox" checked aria-label="Select all" onchange="document.querySelectorAll('.tidy-pick').forEach(c => c.checked = this.checked)"></th><th>Now</th><th>Will become</th></tr></thead><tbody>
+      ${d.changes.map((c, i) => `<tr><td><input type="checkbox" class="tidy-pick" data-i="${i}" checked aria-label="${e(c.name)}, ${c.field}"></td>
+        <td>${e(c.from)}${c.field === 'phone' ? `<div style="font-size:12px;color:var(--text-muted)">${e(c.name)}</div>` : ''}</td><td style="font-weight:600">${e(c.to)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p style="font-size:13px"><i class="fas fa-check-circle" style="color:var(--green)"></i> Names and phone numbers are all in the standard style.</p>'}
+    ${d.attention.length ? `<div style="font-weight:600;margin:18px 0 8px">Needs a person to check (${d.attention.length})</div>
+      <div class="table-wrap"><table><tbody>${d.attention.map(a => `<tr><td><div style="font-weight:600">${e(a.name)}</div><div style="font-size:12px;color:var(--text-muted)">${e(a.email)}</div></td><td>${e(a.problem)}</td>
+        <td style="text-align:right"><button class="btn btn-secondary btn-sm" onclick="closeModal('modal-tidy');openRegistrationStudent(${a.student_id})">View</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('modal-tidy')">Close</button>
+      ${d.changes.length ? '<button class="btn btn-primary" id="tidy-save" onclick="saveTidy()">Save ticked changes</button>' : ''}</div>`;
+}
+async function openTidy() {
+  try { renderTidy(await GET('/api/admin/students/tidy')); openModal('modal-tidy'); }
+  catch (err) { toast(err.message, true); }
+}
+async function saveTidy() {
+  const changes = [...document.querySelectorAll('.tidy-pick:checked')].map(c => tidyChanges[c.dataset.i]);
+  if (!changes.length) { toast('Nothing is ticked', true); return; }
+  document.getElementById('tidy-save').disabled = true;
+  try {
+    const d = await POST('/api/admin/students/tidy', {changes});
+    toast(`${d.applied} saved` + (d.skipped ? `, ${d.skipped} skipped because the record had changed` : ''));
+    renderTidy(d);
+  } catch (err) { toast(err.message, true); document.getElementById('tidy-save').disabled = false; }
 }
 
 function copyApproveWhatsApp() {
@@ -9063,6 +9121,8 @@ async function triggerWelcomeReminders() {
   }
 }
 </script>
+<script src="/static/js/membership-admin.js?v=4"></script>
+<script src="/static/js/membership-rewards-admin.js?v=1"></script>
 </body>
 </html>
 

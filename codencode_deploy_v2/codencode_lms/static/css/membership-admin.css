@@ -1,0 +1,35 @@
+/* Membership Management in admin.html. Scoped to .mca-*. */
+.mca-head{margin-bottom:14px}
+.mca-tabs{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
+.mca-tabs button{border:0;background:none;border-radius:10px;padding:10px 14px;font:600 13px/1.2 var(--font-m,Inter,sans-serif);color:var(--text-muted);cursor:pointer;white-space:nowrap}
+.mca-tabs button[aria-selected=true]{background:var(--green-dim);color:var(--green)}
+.mca-note{background:#FBF5E4;border:1px solid #E9DBB7;color:#5C4517;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:13.5px}
+.mca-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mca-bar{margin-bottom:14px!important}.mca-end{justify-content:flex-end}
+.mca-bar .form-input{width:min(320px,100%)}
+.mca-mut{color:#6B7178;font-size:12.5px}
+.mca-sel{width:auto;min-width:120px;padding:7px 10px}
+.mca-empty{text-align:center;color:#6B7178;padding:28px!important}
+.mca-tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;background:#DDEFE4;color:#12583A}
+.mca-tag.red{background:#FBEAE8;color:#A93226}.mca-tag.gold{background:#FBEFD3;color:#7A4A0A}.mca-tag.grey{background:#ECEEED;color:#4B534F}
+.mca-check{display:inline-flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;margin-left:8px}
+#view-membership input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
+.mca-pad{padding:20px;margin-bottom:16px}.mca-pad h3{font-size:15px;margin:0}
+.mca-set{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--border);cursor:pointer}.mca-set:first-child{border-top:0}
+.mca-set span span{display:block;margin-top:2px}
+.mca-dialog{margin:auto;border:0;border-radius:18px;padding:24px;width:min(460px,calc(100vw - 32px));background:#fff;color:#14181B;font:14px/1.5 var(--font-m,Inter,sans-serif)}
+.mca-dialog::backdrop{background:rgba(20,24,27,.5)}
+.mca-dialog form{display:grid;gap:14px}.mca-dialog h3{font-size:18px;margin:0}.mca-dialog p{margin:0}
+.mca-dialog label{display:grid;gap:6px;font-weight:500;font-size:13px}
+.mca-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.mca-bal{font-weight:600}.mca-err{color:#A93226}.mca-err:empty{display:none}
+#view-membership a.btn{text-decoration:none}
+.mca-dialog .mca-set{display:flex;gap:12px;border:0;padding:0}.mca-dialog input[type=checkbox]{width:18px;height:18px;accent-color:var(--green);flex:none}
+/* rewards, referrals, offers */
+.mca-h{margin:22px 0 10px;font-size:15px}.mca-row.mca-h h3{margin:0;font-size:15px}
+.mca-code{width:200px!important;font-family:ui-monospace,Menlo,monospace!important;text-transform:uppercase}
+.mca-dialog{max-height:calc(100dvh - 32px);overflow-y:auto}
+.mca-dialog .mca-set{align-items:flex-start;font-weight:400}
+.mca-field{border:0;margin:0;padding:0}.mca-field legend{font-weight:500;font-size:13px;margin-bottom:8px;padding:0}.mca-field .mca-row{gap:18px}
+.mca-hist{display:grid;gap:8px;margin-top:8px;font-size:12.5px}.mca-hist div{display:flex;justify-content:space-between;gap:14px}.mca-hist b{white-space:nowrap}
+.mca-dialog summary{cursor:pointer;font-weight:500;font-size:13px}
+.mca-use[hidden]{display:none}

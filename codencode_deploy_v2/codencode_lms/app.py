@@ -30,8 +30,9 @@ from contextlib import contextmanager
 from dotenv import load_dotenv
 load_dotenv()
 
+import click
 from flask import (Flask, request, jsonify, send_from_directory, send_file,
-                   session, g)
+                   session, g, redirect, url_for, Response)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from sqlalchemy import text
@@ -54,6 +55,9 @@ from models import (db, to_myt, User, Course, Enrollment, Recording,
                     LessonSlide, MaterialProgress, CalendarEvent)
 import models as _models
 import gcal
+import membership
+import membership_rewards
+import standards
 
 # ─────────────────────────────────────────────
 # App setup
@@ -64,8 +68,15 @@ _db_url = os.environ.get('DATABASE_URL', 'sqlite:///codencode_lms.db')
 if _db_url.startswith('postgres://'):
     _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
 
+# Signs login sessions and password-reset links, so it must never be in source.
+_secret_key = os.environ.get('SECRET_KEY', '').strip()
+if not _secret_key:
+    if os.environ.get('RAILWAY_ENVIRONMENT') or not _db_url.startswith('sqlite'):
+        raise RuntimeError('SECRET_KEY is not set. Set it to a long random value before starting the app.')
+    _secret_key = secrets.token_hex(32)   # local dev only: logins reset on restart
+
 app.config.update(
-    SECRET_KEY=os.environ.get('SECRET_KEY', 'db9564268b5109bb02c25a568feaaeb8f'),
+    SECRET_KEY=_secret_key,
     SQLALCHEMY_DATABASE_URI=_db_url,
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
     UPLOAD_FOLDER=os.path.join(os.path.dirname(__file__), 'uploads'),
@@ -760,7 +771,7 @@ def _certificate_quantity(data):
 def serve_frontend():
     # form.codencode.my points at this same app; its home page is the form portal.
     if request.path == '/' and request.host.split(':')[0].lower().startswith('form.'):
-        return send_from_directory('templates', 'portal.html')
+        return serve_portal()
     return send_from_directory('templates', 'lms.html')
 
 
@@ -785,7 +796,11 @@ def serve_present(mid):
 # ─────────────────────────────────────────────
 @app.route('/register', methods=['GET'])
 def serve_register():
-    return send_from_directory('templates', 'register.html')
+    # The old long form is retired; links to it open the portal's form.
+    args = {'form': 'register'}
+    if request.args.get('ref'):
+        args['ref'] = request.args['ref']
+    return redirect(url_for('serve_portal', **args))
 
 
 @app.route('/register', methods=['POST'])
@@ -803,10 +818,14 @@ def public_register():
         return jsonify({'detail': f'Missing required fields: {", ".join(missing)}'}), 400
     if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', str(data['email']).strip()):
         return jsonify({'detail': 'Please enter a valid email address.'}), 400
+    phone = standards.normalize_phone(data['whatsapp'])
+    if not phone:
+        return jsonify({'code': 'phone', 'detail': 'Please enter a valid phone number, with the country code '
+                                                   'if it is not Malaysian.'}), 400
 
     reg = Registration(
-        full_name          = data['full_name'].strip(),
-        whatsapp           = data['whatsapp'].strip(),
+        full_name          = standards.tidy_name(data['full_name']),
+        whatsapp           = phone,
         email              = data['email'].strip().lower(),
         occupation         = data.get('occupation', '').strip(),
         language           = data.get('language', ''),
@@ -825,6 +844,7 @@ def public_register():
     )
     db.session.add(reg)
     db.session.commit()
+    membership_rewards.record_referral(reg, data.get('ref'))
 
     e = {k: html_escape(str(v or '')) for k, v in reg.to_dict().items()}
     detail_lines = ''.join(
@@ -884,27 +904,15 @@ def _finance_ref(reg):
 
 
 def standard_course_fee(title, class_format=''):
-    """Standard price in RM for a course name, or None (half-day courses and
-    anything unknown: the admin types it). Works on both the name a student
-    picked on a form and an LMS course title. Keep in step with
-    defaultCourseFee() in templates/admin.html, which pre-fills the approve
-    panel from the same rules."""
-    t = (title or '').lower()
-    is_python = 'python' in t
-    is_ml = 'machine learning' in t or re.search(r'\bml\b', t) is not None
-    if is_python and is_ml:
-        return 2500          # Python + ML bundle
-    if is_python and class_format == '5v1':
-        return 250           # 5 vs 1 small group, first month (RM875 one-time)
-    if is_python:
-        return 1128          # Python Fundamentals / Python Intermediate
-    if 'cyber' in t:
-        return 1128
-    if 'vibe' in t:
-        return 1128          # Vibe Coding / AI Agents & Vibe Coding
-    if is_ml:
-        return 1500          # Machine Learning
-    return None
+    """Standard price in RM, or None. Prices live in standards.py."""
+    return standards.standard_fee(title, class_format)[0]
+
+
+@app.route('/api/admin/standard-fee')
+@admin_required
+def api_admin_standard_fee():
+    fee, label = standards.standard_fee(request.args.get('title'), request.args.get('class_format', ''))
+    return jsonify({'fee': fee, 'label': label})
 
 
 def _raise_finance_invoice(reg):
@@ -1049,14 +1057,14 @@ def api_admin_approve_registration(rid):
     plain_pw = None
     if not user:
         plain_pw = _DEFAULT_STUDENT_PASSWORD
-        user = User(name=reg.full_name, email=reg.email, role='student',
-                    phone=reg.whatsapp or '', language_pref='en')
+        user = User(name=standards.tidy_name(reg.full_name), email=reg.email, role='student',
+                    phone=standards.clean_phone(reg.whatsapp), language_pref='en')
         user.set_password(plain_pw)
         user.temp_password = plain_pw
         db.session.add(user)
         db.session.flush()
     elif reg.whatsapp and not user.phone:
-        user.phone = reg.whatsapp
+        user.phone = standards.clean_phone(reg.whatsapp)
 
     enr = Enrollment(
         student_id=user.id, course_id=course.id, enrolled_at=enrolled_at,
@@ -1070,6 +1078,7 @@ def api_admin_approve_registration(rid):
     reg.status = 'enrolled'
     reg.user_id = user.id
     db.session.commit()
+    card = membership.issue_on_approval(user)
 
     welcome_sent = False
     if plain_pw and data.get('send_welcome', True):
@@ -1107,6 +1116,7 @@ def api_admin_approve_registration(rid):
     return jsonify({
         'registration': reg.to_dict(),
         'invoice': invoice,
+        'card': card,
         'student_id': user.id,
         'account_created': plain_pw is not None,
         'temp_password': plain_pw,
@@ -1133,7 +1143,10 @@ def serve_favicon():
 
 @app.route('/portal')
 def serve_portal():
-    return send_from_directory('templates', 'portal.html')
+    with open(os.path.join(app.root_path, 'templates', 'portal.html'), encoding='utf-8') as f:
+        page = f.read()
+    courses = _json_mod.dumps(standards.COURSES, ensure_ascii=False).replace('<', '\\u003c')
+    return Response(page.replace('__COURSES__', courses), mimetype='text/html')
 
 
 @app.route('/api/public/corporate-enquiry', methods=['POST'])
@@ -1149,7 +1162,7 @@ def public_corporate_enquiry():
     contact_name = field('contact_name', 100)
     company      = field('company', 200)
     email        = field('email', 150).lower()
-    phone        = field('phone', 30)
+    phone        = standards.clean_phone(field('phone', 30))
     missing = [n for n, v in (('contact_name', contact_name), ('company', company),
                               ('email', email), ('phone', phone)) if not v]
     if missing:
@@ -2052,6 +2065,9 @@ def _admin_student_payload(student):
     return d
 
 
+_BAD_PHONE = 'Enter a valid phone number, for example 012-3456789. Add the country code if it is not Malaysian.'
+
+
 @app.route('/api/admin/students', methods=['GET', 'POST'])
 @admin_required
 def admin_students():
@@ -2069,11 +2085,14 @@ def admin_students():
         return jsonify({'error': 'name and email are required'}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({'error': 'Email already exists'}), 409
+    phone = standards.normalize_phone(data.get('phone'))
+    if not phone:
+        return jsonify({'error': _BAD_PHONE}), 400
     u = User(
-        name          = data['name'].strip(),
+        name          = standards.tidy_name(data['name']),
         email         = email,
         role          = 'student',
-        phone         = data.get('phone', '').strip(),
+        phone         = phone,
         ic_number     = data.get('ic_number', '').strip(),
         language_pref = data.get('language_pref', 'en'),
         bill_company_name = data.get('bill_company_name', '').strip(),
@@ -2089,6 +2108,93 @@ def admin_students():
     return jsonify({'student': _admin_student_payload(u)}), 201
 
 
+def _tidy_report():
+    """What the one-time tidy-up would change, and what only a person can fix."""
+    students = User.query.filter_by(role='student').order_by(User.name).all()
+    changes, attention = [], []
+    by_name, by_phone = {}, {}
+    for s in students:
+        by_name.setdefault(standards.tidy_name(s.name).lower(), []).append(s)
+        if standards.normalize_phone(s.phone):
+            by_phone.setdefault(standards.normalize_phone(s.phone), []).append(s)
+    for s in students:
+        for field, new in (('name', standards.tidy_name(s.name)), ('phone', standards.clean_phone(s.phone))):
+            old = getattr(s, field) or ''
+            if new != old:
+                changes.append({'student_id': s.id, 'name': s.name, 'field': field, 'from': old, 'to': new})
+        phone = standards.normalize_phone(s.phone)
+        same_name = [o for o in by_name[standards.tidy_name(s.name).lower()] if o.id != s.id]
+        same_phone = [o for o in by_phone.get(phone, []) if o.id != s.id]
+        for problem in filter(None, (
+                'No phone number' if not (s.phone or '').strip() else '' if phone else f'Phone not recognised: {s.phone}',
+                'Placeholder email' if s.email.endswith('.invalid') or 'noemail' in s.email else '',
+                f'Same name as {same_name[0].email}' if same_name else '',
+                f'Same phone as {same_phone[0].name}' if same_phone else '')):
+            attention.append({'student_id': s.id, 'name': s.name, 'email': s.email, 'problem': problem})
+    return {'changes': changes, 'attention': attention}
+
+
+@app.route('/api/admin/students/tidy', methods=['GET', 'POST'])
+@admin_required
+def api_admin_students_tidy():
+    """GET previews. POST applies only the previewed changes sent back, and only
+    where the record still holds the value that was shown."""
+    if request.method == 'GET':
+        return jsonify(_tidy_report())
+    wanted = {(c.get('student_id'), c.get('field'), c.get('from'), c.get('to'))
+              for c in (request.get_json(silent=True) or {}).get('changes') or [] if isinstance(c, dict)}
+    applied = 0
+    for c in _tidy_report()['changes']:
+        if (c['student_id'], c['field'], c['from'], c['to']) in wanted:
+            setattr(db.session.get(User, c['student_id']), c['field'], c['to'])
+            applied += 1
+    db.session.commit()
+    return jsonify({'applied': applied, 'skipped': len(wanted) - applied, **_tidy_report()})
+
+
+def _delete_student_records(s):
+    """Delete everything that belongs to a student. Postgres refuses to delete the
+    account while any of it remains. Does not commit. Returns the uploaded files
+    to remove afterwards, as (folder, filename)."""
+    uid = s.id
+    files = {('submissions', sub.filename) for sub in Submission.query.filter_by(student_id=uid) if sub.filename}
+    if s.avatar_filename:
+        files.add(('avatars', s.avatar_filename))
+
+    membership_rewards.delete_for_user(uid)
+    membership.delete_for_user(uid)
+    # One at a time, so their answers, replies and upvotes go with them.
+    for row in (QuizAttempt.query.filter_by(student_id=uid).all()
+                + DiscussionPost.query.filter_by(author_id=uid).all()):
+        db.session.delete(row)
+    db.session.flush()
+    # Workshop ratings stay, without the link to the person.
+    attendee_ids = [a.id for a in WorkshopAttendee.query.filter_by(client_id=uid)]
+    WorkshopFeedback.query.filter(WorkshopFeedback.attendee_id.in_(attendee_ids)).update(
+        {'attendee_id': None}, synchronize_session=False)
+    for column in (DiscussionReply.author_id, PostUpvote.user_id, WatchLog.student_id, Submission.student_id,
+                   Attendance.student_id, SessionParticipant.student_id, Notification.user_id, LoginLog.user_id,
+                   Certificate.student_id, LastLesson.student_id, MaterialProgress.student_id,
+                   WorkshopAttendee.client_id, Enrollment.student_id):
+        column.class_.query.filter(column == uid).delete(synchronize_session=False)
+    db.session.expire_all()
+    return files
+
+
+def _remove_student_files(files):
+    """Only after the database change succeeded, and never a file that another
+    submission still points at (older uploads could share a name)."""
+    for folder, name in files:
+        if folder == 'submissions' and Submission.query.filter_by(filename=name).first():
+            continue
+        path = os.path.join(app.config['UPLOAD_FOLDER'], folder, os.path.basename(name))
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            app.logger.warning('Could not remove %s file of a deleted student', folder)
+
+
 @app.route('/api/admin/students/<int:uid>', methods=['GET', 'PUT', 'DELETE'])
 @admin_required
 def admin_student_detail(uid):
@@ -2098,17 +2204,22 @@ def admin_student_detail(uid):
         return jsonify(_admin_student_payload(s))
 
     if request.method == 'DELETE':
-        if s.role == 'admin':
-            return jsonify({'error': 'Cannot delete admin accounts'}), 403
-        Enrollment.query.filter_by(student_id=uid).delete()
+        if s.role != 'student':
+            return jsonify({'error': 'Only student accounts can be deleted here'}), 403
+        files = _delete_student_records(s)
         db.session.delete(s)
         db.session.commit()
+        _remove_student_files(files)
         return jsonify({'ok': True})
 
     # PUT
     data = request.get_json()
     if 'name'          in data: s.name          = data['name'].strip()
-    if 'phone'         in data: s.phone         = data['phone'].strip()
+    # An old number in another style doesn't block other edits; a new one is checked.
+    if 'phone' in data and data['phone'].strip() != (s.phone or ''):
+        if data['phone'].strip() and not standards.normalize_phone(data['phone']):
+            return jsonify({'error': _BAD_PHONE}), 400
+        s.phone = standards.clean_phone(data['phone'])
     if 'ic_number'     in data: s.ic_number     = data['ic_number'].strip()
     if 'language_pref' in data: s.language_pref = data['language_pref']
     if 'bill_company_name' in data: s.bill_company_name = data['bill_company_name'].strip()
@@ -2240,8 +2351,8 @@ def finance_enroll():
     if not user:
         plain_pw = _DEFAULT_STUDENT_PASSWORD
         user = User(
-            name=name, email=email, role='student',
-            phone=(data.get('phone') or '').strip(),
+            name=standards.tidy_name(name), email=email, role='student',
+            phone=standards.clean_phone(data.get('phone')),
             language_pref='en',
         )
         user.set_password(plain_pw)
@@ -2250,7 +2361,7 @@ def finance_enroll():
         db.session.commit()
         account_created = True
     else:
-        phone = (data.get('phone') or '').strip()
+        phone = standards.clean_phone(data.get('phone'))
         if phone and not user.phone:
             user.phone = phone
             db.session.commit()
@@ -2623,6 +2734,7 @@ def admin_set_session(cid):
 def admin_course_detail(cid):
     c = Course.query.get_or_404(cid)
     if request.method == 'DELETE':
+        _models.LessonReconciliation.query.filter_by(course_id=cid).delete()
         Enrollment.query.filter_by(course_id=cid).delete()
         db.session.delete(c)
         db.session.commit()
@@ -2949,24 +3061,6 @@ def test_email():
 
 
 # ─────────────────────────────────────────────
-# RESET ADMIN (one-time recovery route)
-# ─────────────────────────────────────────────
-@app.route('/api/reset-admin')
-def reset_admin():
-    secret = request.args.get('secret', '')
-    if secret != 'codencode-reset-2026':
-        return jsonify({'error': 'forbidden'}), 403
-    admin = User.query.filter_by(email='admin@codencode.my').first()
-    if not admin:
-        admin = User(name='Admin', email='admin@codencode.my', role='admin',
-                     phone='010-0000000', ic_number='')
-        db.session.add(admin)
-    admin.set_password('admin1234')
-    db.session.commit()
-    return jsonify({'ok': True, 'email': 'admin@codencode.my', 'password': 'admin1234'})
-
-
-# ─────────────────────────────────────────────
 # WELCOME REMINDER  (3 days before class starts)
 # ─────────────────────────────────────────────
 
@@ -3123,34 +3217,74 @@ def trigger_welcome_reminders():
 # SEED
 # ─────────────────────────────────────────────
 def seed_demo():
+    """Create starter accounts, only when their passwords are given in the environment."""
     created = []
+    admin_pw = os.environ.get('SEED_ADMIN_PASSWORD', '')
+    demo_pw  = os.environ.get('SEED_DEMO_PASSWORD', '')
 
-    admin = User.query.filter_by(email='admin@codencode.my').first()
-    if not admin:
-        admin = User(name='Admin', email='admin@codencode.my', role='admin',
-                     phone='010-0000000', ic_number='')
-        admin.set_password('admin1234')
-        db.session.add(admin)
-        created.append('admin')
+    if not User.query.filter_by(role='admin').first():
+        if admin_pw:
+            admin = User(name='Admin', email='admin@codencode.my', role='admin',
+                         phone='010-0000000', ic_number='')
+            admin.set_password(admin_pw)
+            db.session.add(admin)
+            created.append('admin')
+        else:
+            app.logger.warning('No admin account exists. Set SEED_ADMIN_PASSWORD and restart to create one.')
 
-    teacher = User.query.filter_by(email='teacher@codencode.my').first()
-    if not teacher:
-        teacher = User(name='Teacher', email='teacher@codencode.my', role='teacher',
-                       phone='011-2345678', ic_number='')
-        teacher.set_password('demo1234')
-        db.session.add(teacher)
-        created.append('teacher')
-
-    if not User.query.filter_by(email='student@codencode.my').first():
-        student = User(name='Student', email='student@codencode.my', role='student',
-                       phone='012-3456789', ic_number='')
-        student.set_password('demo1234')
-        db.session.add(student)
-        created.append('student')
+    if demo_pw:
+        for role, phone in (('teacher', '011-2345678'), ('student', '012-3456789')):
+            email = f'{role}@codencode.my'
+            if not User.query.filter_by(email=email).first():
+                user = User(name=role.title(), email=email, role=role, phone=phone, ic_number='')
+                user.set_password(demo_pw)
+                db.session.add(user)
+                created.append(role)
 
     if created:
         db.session.commit()
-        print(f'Default accounts seeded: {", ".join(created)}')
+        print(f'Starter accounts seeded: {", ".join(created)}')
+
+
+@app.cli.command('reset-admin-password')
+@click.option('--email', default='admin@codencode.my', show_default=True,
+              help='Admin account to update.')
+@click.option('--password', envvar='ADMIN_NEW_PASSWORD', prompt='New admin password',
+              hide_input=True, confirmation_prompt=True,
+              help='Avoid passing this directly; use the prompt or ADMIN_NEW_PASSWORD.')
+def reset_admin_password_command(email, password):
+    """Set a new password for an existing admin account."""
+    if len(password) < 12:
+        raise click.ClickException('Password must be at least 12 characters.')
+    admin = User.query.filter_by(email=email.strip().lower(), role='admin').first()
+    if not admin:
+        raise click.ClickException(f'No admin account found for {email}.')
+    admin.set_password(password)
+    admin.temp_password = None
+    db.session.commit()
+    click.echo(f'Password updated for {admin.email}.')
+
+
+@app.cli.command('swap-member-numbers')
+@click.argument('first')
+@click.argument('second')
+def swap_member_numbers_command(first, second):
+    """Swap two members' IDs, for example: swap-member-numbers CCA0001 CCA0052"""
+    found = []
+    for mid in (first, second):
+        digits = re.fullmatch(r'(?:CCA)?(\d{1,6})', mid.strip().upper())
+        m = digits and membership.Membership.query.filter_by(member_number=int(digits[1])).first()
+        if not m:
+            raise click.ClickException(f'No member has the ID {mid}.')
+        found.append(m)
+    a, b = found
+    if a.id == b.id:
+        raise click.ClickException('Those are the same member.')
+    click.echo(f'{a.user.name}: {a.member_id} -> {b.member_id}\n{b.user.name}: {b.member_id} -> {a.member_id}')
+    click.confirm('Swap these two?', abort=True)
+    membership.swap_numbers(a, b)
+    click.echo('Done.')
+
 
 @app.cli.command('reset-certificates')
 def reset_certificates_command():
@@ -4990,10 +5124,10 @@ def teacher_add_student():
     else:
         plain_pw = data.get('password') or _DEFAULT_STUDENT_PASSWORD
         student = User(
-            name=name,
+            name=standards.tidy_name(name),
             email=email,
             role='student',
-            phone=(data.get('phone') or '').strip(),
+            phone=standards.clean_phone(data.get('phone')),
             ic_number=(data.get('ic_number') or '').strip(),
             language_pref=data.get('language_pref', 'en'),
         )
@@ -5157,7 +5291,7 @@ def _find_or_create_client(name, email, phone=None):
             user.temp_password = _DEFAULT_STUDENT_PASSWORD
             repaired = True
         if phone and not user.phone:
-            user.phone = phone.strip()
+            user.phone = standards.clean_phone(phone)
         return user, None, {
             'created': False,
             'repaired_login': repaired,
@@ -5165,10 +5299,10 @@ def _find_or_create_client(name, email, phone=None):
             'login_password': user.temp_password if repaired else None,
         }
     user = User(
-        name=(name or email).strip(),
+        name=standards.tidy_name(name) or email,
         email=email,
         role='student',
-        phone=(phone or '').strip(),
+        phone=standards.clean_phone(phone),
         language_pref='en',
     )
     user.set_password(_DEFAULT_STUDENT_PASSWORD)
@@ -7293,8 +7427,23 @@ def seed_course_curriculum_materials():
 # ─────────────────────────────────────────────
 # Init DB & run
 # ─────────────────────────────────────────────
+membership.init_app(app, student_required, admin_required, _csv_safe)
+membership_rewards.init_app(app, student_required, admin_required)
+
 with app.app_context():
-    db.create_all()
+    try:
+        db.create_all()
+    except Exception:
+        # Both gunicorn workers start together, so on the first boot with new
+        # tables one can lose the race to create them. They exist by now.
+        time.sleep(1)
+        db.create_all()
+    try:
+        membership.ensure_defaults()
+        membership_rewards.ensure_defaults()
+    except Exception:      # Member Club must never stop the LMS from starting
+        db.session.rollback()
+        app.logger.exception('Member Club setup failed')
     # Safe column migrations (SQLite doesn't support ALTER TABLE ADD IF NOT EXISTS)
     from sqlalchemy import text, inspect as sa_inspect
     try:

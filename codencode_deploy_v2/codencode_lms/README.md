@@ -28,9 +28,9 @@ python app_simple.py
 
 Open http://localhost:5000
 
-Demo logins (password: `demo1234`):
-- `student@codencode.my`
-- `teacher@codencode.my`
+No accounts have built-in passwords. To create starter accounts, set these before the first run:
+- `SEED_ADMIN_PASSWORD` creates `admin@codencode.my` (only if no admin exists)
+- `SEED_DEMO_PASSWORD` creates `student@codencode.my` and `teacher@codencode.my` (local use only)
 
 ---
 
@@ -76,6 +76,19 @@ location /uploads/ {
 
 ---
 
+## Admin Password Recovery
+
+Run on the server, from this folder. It asks for the new password without showing it:
+
+```bash
+flask --app app reset-admin-password
+```
+
+For non-interactive use, set `ADMIN_NEW_PASSWORD` for that one command and remove it afterwards.
+Use `--email` for an admin other than `admin@codencode.my`. There is no web route for this.
+
+---
+
 ## API Endpoints
 
 | Method | URL | Who | What |
@@ -106,7 +119,9 @@ location /uploads/ {
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | SQLite `codencode_lms.db` | Postgres connection string |
-| `SECRET_KEY` | `dev-secret-change-me` | Flask session key — **change this in production** |
+| `SECRET_KEY` | none | Flask session key, a long random value. **Required on Railway or with Postgres: the app will not start without it.** Local SQLite runs get a temporary one |
+| `SEED_ADMIN_PASSWORD` | unset | Password for a first admin account, used only if no admin exists |
+| `SEED_DEMO_PASSWORD` | unset | Password for the demo teacher and student accounts, local use only |
 | `DB_PATH` | `codencode_lms.db` | SQLite path (ignored if DATABASE_URL set) |
 | `ZOOM_ACCOUNT_ID` | unset | Zoom Server-to-Server OAuth account ID |
 | `ZOOM_CLIENT_ID` | unset | Zoom Server-to-Server OAuth client ID |
