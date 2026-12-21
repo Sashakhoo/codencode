@@ -123,7 +123,7 @@
     'club-refer': ['referrals', () => {
       const f = R.referral, w = f.reward, n = s => f.list.filter(r => r.status === s).length;
       const earn = w && [w.points ? T('mr.cost', {n: num(w.points)}) : '', w.credit_sen ? T('mr.creditOf', {a: rm(w.credit_sen)}) : ''].filter(Boolean).join(T('mr.and'));
-      return `<div class="mc-sheet mc-invite"><h2>${T('mr.invite')}</h2><p>${T('mr.inviteText')}${earn ? ' ' + T('mr.earn', {r: earn}) : ''}</p>
+      return `<div class="mc-sheet mc-invite"><h2>${w && w.credit_sen ? T('mc.referOffer', {r: rm(w.credit_sen).replace(/ |\.00$/g, '')}) : T('mr.invite')}</h2><p>${T('mr.inviteText')}${earn ? ' ' + T('mr.earn', {r: earn}) : ''}</p>
         <label>${T('mr.link')}<input id="mr-link" readonly value="${esc(f.link)}" onfocus="this.select()"></label>
         <div class="mc-row"><button type="button" class="mc-btn dk" onclick="mr.copy()">${T('mr.copy')}</button><a class="mc-btn lt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(T('mr.shareText') + ' ' + f.link)}">${T('mr.whatsapp')}</a></div></div>
         <div class="mc-figs mc-figs3">${fig('mr.refPending', n('pending'))}${fig('mr.refDone', n('approved'))}${fig('mr.credit', rm(R.credit.balance))}</div>

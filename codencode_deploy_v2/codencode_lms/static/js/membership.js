@@ -10,6 +10,7 @@
     'mc.events': ['Member Events', '会员活动', 'Acara Ahli'],
     'mc.privileges': ['Exclusive Privileges', '尊享礼遇', 'Keistimewaan Eksklusif'],
     'mc.soon': ['Opening soon', '即将开放', 'Akan dibuka'],
+    'mc.referOffer': ['Get {r} off everything when you refer a friend', '推荐朋友，全场立减 {r}', 'Dapatkan potongan {r} untuk semuanya apabila anda merujuk rakan'],
     'mc.soon.rewards': ['You’ll see your points and the rewards you can redeem here.', '您将可在此查看积分及可兑换的奖励。', 'Anda akan dapat melihat mata dan ganjaran yang boleh ditebus di sini.'],
     'mc.soon.refer': ['You’ll get your own link to invite friends and follow your referrals here.', '您将可在此获取专属推荐链接并查看推荐进度。', 'Anda akan mendapat pautan jemputan sendiri dan menyemak rujukan di sini.'],
     'mc.soon.portfolio': ['You’ll be able to collect and show your projects here.', '您将可在此整理并展示您的作品。', 'Anda akan dapat mengumpul dan mempamerkan projek anda di sini.'],
@@ -215,7 +216,7 @@
   };
   addView('club', loadClub, 'mc.club');
   for (const k in SOON) addView('club-' + k, () => {
-    $('view-club-' + k).innerHTML = `<section class="mc"><div class="mc-empty">${I(SOON[k])}<h2>${T('mc.soon')}</h2><p>${T('mc.soon.' + k)}</p></div></section>`;
+    $('view-club-' + k).innerHTML = `<section class="mc"><div class="mc-empty">${I(SOON[k])}<h2>${k === 'refer' ? T('mc.referOffer', {r: 'RM50'}) : T('mc.soon')}</h2>${k === 'refer' ? `<p><b>${T('mc.soon')}</b></p>` : ''}<p>${T('mc.soon.' + k)}</p></div></section>`;
   }, 'mc.' + k);
 
   window.mcKit = {I, line, locale, addView};       // for membership-rewards.js, portfolio.js and priority.js
