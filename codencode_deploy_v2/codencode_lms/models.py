@@ -554,7 +554,6 @@ class Announcement(db.Model):
     creator = db.relationship('User', foreign_keys=[created_by])
 
     def to_dict(self):
-        import math
         delta_secs = (datetime.utcnow() - self.created_at).total_seconds()
         if delta_secs < 3600:
             ago = f"{int(delta_secs//60)} min ago"
@@ -1460,3 +1459,76 @@ class Redemption(db.Model):
     user        = db.relationship('User')
     offer       = db.relationship('MemberOffer')
     transaction = db.relationship('RewardTransaction')
+
+
+# ─────────────────────────────────────────────
+# Member Club phase 3: student portfolios (see portfolio.py)
+# ─────────────────────────────────────────────
+
+class PortfolioProject(db.Model):
+    """One piece of work a student shows. version goes up on every edit, so a
+    reviewer can only approve what they were looking at."""
+    __tablename__ = 'portfolio_projects'
+    id            = db.Column(db.Integer, primary_key=True)
+    user_id       = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    # The project outlives a deleted course or assignment.
+    course_id     = db.Column(db.Integer, db.ForeignKey('courses.id', ondelete='SET NULL'), index=True)
+    submission_id = db.Column(db.Integer, db.ForeignKey('submissions.id', ondelete='SET NULL'), index=True)
+    title         = db.Column(db.String(120), nullable=False)
+    description   = db.Column(db.Text)
+    image         = db.Column(db.String(60), nullable=False)
+    status        = db.Column(db.String(10), nullable=False, default='pending')  # pending | approved | changes
+    version       = db.Column(db.Integer, nullable=False, default=1)
+    review_note   = db.Column(db.String(500))
+    reviewed_by   = db.Column(db.String(100))   # name only, so a teacher can still be removed
+    reviewed_at   = db.Column(db.DateTime)
+    created_at    = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at    = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    user       = db.relationship('User')
+    course     = db.relationship('Course')
+    submission = db.relationship('Submission')
+
+
+# ─────────────────────────────────────────────
+# Member Club phase 3: parent links and intakes (see parent_access.py, priority.py)
+# ─────────────────────────────────────────────
+
+class ParentLink(db.Model):
+    """Read-only access to one student's records. The link itself is not stored."""
+    __tablename__ = 'parent_links'
+    id           = db.Column(db.Integer, primary_key=True)
+    student_id   = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    label        = db.Column(db.String(80), nullable=False)    # who it is for, e.g. "Mdm Tan (mother)"
+    token_hash   = db.Column(db.String(64), unique=True, nullable=False)
+    created_by   = db.Column(db.Integer)
+    created_at   = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    last_used_at = db.Column(db.DateTime)
+    revoked_at   = db.Column(db.DateTime)
+
+    student = db.relationship('User')
+
+
+class Intake(db.Model):
+    """An upcoming class people can sign up for: members first, then everyone."""
+    __tablename__ = 'intakes'
+    id           = db.Column(db.Integer, primary_key=True)
+    course       = db.Column(db.String(200), nullable=False)   # a name from standards.COURSES
+    details      = db.Column(db.String(120))                   # day, time and place
+    starts_on    = db.Column(db.Date, nullable=False)
+    member_from  = db.Column(db.Date, nullable=False)
+    public_from  = db.Column(db.Date, nullable=False)
+    tiers        = db.Column(db.String(60), nullable=False, default='')  # early access; '' = all
+    seats        = db.Column(db.Integer)                       # NULL = no limit
+    is_published = db.Column(db.Boolean, nullable=False, default=False)
+    created_at   = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class IntakeSignup(db.Model):
+    """Ties a registration to an intake. The person's details stay in registrations."""
+    __tablename__ = 'intake_signups'
+    id              = db.Column(db.Integer, primary_key=True)
+    intake_id       = db.Column(db.Integer, db.ForeignKey('intakes.id'), nullable=False, index=True)
+    registration_id = db.Column(db.Integer, db.ForeignKey('registrations.id'), unique=True, nullable=False)
+    user_id         = db.Column(db.Integer, db.ForeignKey('users.id'), index=True)   # when a member signed up
+    by_member       = db.Column(db.Boolean, nullable=False, default=False)           # kept if the account is deleted

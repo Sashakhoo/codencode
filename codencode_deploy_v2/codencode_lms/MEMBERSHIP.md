@@ -1,4 +1,4 @@
-# Member Club notes (Phases 1 and 2)
+# Member Club notes
 
 ## How it fits the existing LMS
 One Flask app serves the LMS, admin dashboard, form portal and public certificate checks. Member Club adds to it and reuses:
@@ -31,7 +31,10 @@ One Flask app serves the LMS, admin dashboard, form portal and public certificat
 | `/membership` | Membership dashboard |
 | `/membership/card` | Full-screen card |
 | `/membership/rewards`, `/referrals`, `/privileges` | "Opening soon" until opened in Settings |
-| `/membership/portfolio`, `/events` | "Opening soon" until Phase 3 |
+| `/membership/portfolio` | "Opening soon" until opened in Settings |
+| `/membership/priority` | "Opening soon" until opened in Settings |
+| `/membership/events` | "Opening soon": not built yet |
+| `/parent#SECRET` | Read-only page for a parent. Off until allowed in Settings |
 | `/portal?ref=CODE` | Registration form, with the sign-up recorded as a referral |
 | `/membership/verify/{token}` | Public QR check: valid or not, no name |
 
@@ -54,6 +57,31 @@ Phase 2 adds six more the same way: `reward_rules`, `reward_transactions`, `refe
 - An offer that costs points is a reward; a free one is a privilege. Offers start as drafts and show in the language they were typed in. They can be unpublished, not deleted.
 - Claiming takes the points at once. Rejecting or cancelling gives them back with their original expiry date. Approving creates the voucher code.
 - Using course credit only lowers the balance. Staff still enter the discount on the student's payment.
+
+## Portfolios
+- Off until "Open My Portfolio" is ticked in Settings. Active members only.
+- A project needs a title, a picture and a course the student is enrolled in. It can point to work they handed in.
+- A teacher of that student in that course, or an admin, approves it or asks for changes. Any edit by the student sends it back for approval, and a reviewer can only approve the version they were shown.
+- Nothing is public: the student, those teachers and admins can see it. Sharing by link is not built. Get parental consent before adding it for children.
+- Pictures are converted to a new JPEG, which removes photo location data. They are stored in `uploads/portfolio` and served only through an access check.
+- Code: `portfolio.py`, `static/js/portfolio.js` (student), `static/js/portfolio-review.js` (teachers and admins), `static/css/portfolio.css`. One new table, `portfolio_projects`.
+
+## Parent links
+- Off until "Allow parent links" is ticked in Settings. Works for any student, member or not.
+- An admin creates a link for one child in Membership > Parents and sends it to the parent. It shows lessons, upcoming classes, assignment scores with feedback, best quiz scores, released certificates and approved portfolio projects. It never shows email, phone, IC number or payments.
+- A link works like a password and has no end date. Only its hash is stored, so it is shown once. Cancel it if it gets out, or when the student leaves.
+- Code: `parent_access.py`, `templates/parent.html`. One new table, `parent_links`.
+
+## Priority registration
+- Off until "Open Priority Registration" is ticked in Settings. Active members only.
+- An intake has a course, first class, optional number of places, a date members can register, a later date everyone can, and the tiers that get early access. Dates start at midnight, Malaysia time. After the public date every member can register, whatever their tier.
+- Members register in the LMS. The public picks the class on the form portal. Both create a normal registration for an admin to approve, with the usual email and Finance invoice.
+- Cancelling a registration frees its place.
+- Code: `priority.py`, `static/js/priority.js`. Two new tables, `intakes` and `intake_signups`.
+
+## Analytics
+- Membership > Analytics counts from live records each time it opens and stores nothing. "Quiet" means no login and no class attended in 30 days, for members who joined more than 30 days ago.
+- Code: `membership_analytics.py`. The admin screens for intakes, parents and analytics are in `static/js/membership-more-admin.js`.
 
 ## From sign-up to member
 1. Everyone registers at `/portal`. `/register` now redirects there.
@@ -85,4 +113,4 @@ There is no button for this. On the server: `flask --app app swap-member-numbers
     python -m pytest tests -q
 
 ## Roadmap
-- Phase 3: parent access, portfolios, events, priority registration, analytics
+- Phase 3: parent access, events, priority registration, analytics

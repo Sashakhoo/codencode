@@ -3050,7 +3050,8 @@
       .dashboard-hero h1 { font-size: 24px !important; }
     }
   </style>
-  <link rel="stylesheet" href="/static/css/membership-admin.css?v=2" />
+  <link rel="stylesheet" href="/static/css/membership-admin.css?v=3" />
+  <link rel="stylesheet" href="/static/css/portfolio.css?v=1" />
 </head>
 <body>
 <div id="app">
@@ -5670,10 +5671,7 @@ function T(key, vars){
   return s;
 }
 const TERR = {"Teachers only": "aerr.teachersOnly", "Students only": "aerr.studentsOnly", "Admins only": "aerr.adminsOnly", "Forbidden": "aerr.forbidden", "forbidden": "aerr.forbidden", "Access denied": "aerr.forbidden", "Invalid email or password": "aerr.badLogin", "Not enrolled": "aerr.notEnrolled", "Please use a Google Drive folder or file link": "aerr.driveLink", "Recording not available for your class": "aerr.recordingClass", "Slide not found": "aerr.notFound", "Material not found": "aerr.notFound", "No recording available": "aerr.notFound", "Not available yet": "aerr.notAvailableYet", "No file provided": "aerr.noFile", "No file": "aerr.noFile", "Invalid score": "aerr.invalidScore", "name and email are required": "aerr.required", "name required": "aerr.required", "title is required": "aerr.required", "question_text required": "aerr.required", "body required": "aerr.required", "session required": "aerr.required", "material_id required": "aerr.required", "course_id required": "aerr.required", "student_id and session required": "aerr.required", "start_datetime is required": "aerr.required", "title and content required": "aerr.required", "title and start_datetime are required": "aerr.required", "title and course_id required": "aerr.required", "course_id required for attendance export": "aerr.required", "workshop_id required; student_id required unless blank_name is true": "aerr.required", "course_id required; student_id required unless blank_name is true": "aerr.required", "Email already exists": "aerr.emailExists", "Email already in use": "aerr.emailExists", "Cannot delete admin accounts": "aerr.cantDeleteAdmin", "Already enrolled": "aerr.alreadyEnrolled", "Enrollment is not marked as paid": "aerr.notPaid", "Image files only (jpg, png, webp, gif)": "aerr.imageOnly", "status must be present/absent/late": "aerr.attendanceStatus", "start_datetime must be YYYY-MM-DDTHH:MM": "aerr.datetimeFormat", "Blank-name certificates are not linked to a student": "aerr.blankCertNoStudent", "Student has no email address": "aerr.studentNoEmail", "Email could not be sent. Check email configuration.": "aerr.emailNotSent", "Select at least one certificate": "aerr.selectCert", "Bulk download is limited to 200 certificates at a time": "aerr.bulkLimit", "One or more selected certificates no longer exist": "aerr.certGone", "Email belongs to a non-student account": "aerr.notStudentAccount", "Invalid feedback link": "aerr.badFeedbackLink", "An event rating is required": "aerr.ratingRequired", "Max attempts reached": "aerr.maxAttempts", "Invalid language": "aerr.invalidLang"};
-function tStatus(x){ const k='st.'+String(x||'').toLowerCase().replace(/\s+/g,''); const v=T(k); return v===k ? x : v; }
 function tErr(m){ if (m==null) return ''; const k = TERR[String(m)]; return k ? T(k) : String(m); }
-function _adminLocale(){ return window.LANG==='zh'?'zh-CN':(window.LANG==='bm'?'ms-MY':'en-US'); }
-function fmtDate(iso){ if(!iso) return ''; const d=new Date(iso); return isNaN(d)?iso:d.toLocaleDateString(_adminLocale(),{year:'numeric',month:'short',day:'numeric'}); }
 function applyLanguage(lang, opts){
   window.LANG = lang;
   try { localStorage.setItem('admin-lang', lang); } catch(e){}
@@ -6107,7 +6105,7 @@ function renderRegistrations() {
       : (r.user_id ? `<button class="btn btn-secondary btn-sm" onclick="openRegistrationStudent(${r.user_id})"><i class="fas fa-user"></i> View student</button>` : '');
     return `
       <tr>
-        <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${e(r.submitted_at)}<div style="font-size:10px">${r.source === 'portal' ? 'Portal' : 'Old form'}</div></td>
+        <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${e(r.submitted_at)}<div style="font-size:10px">${{portal: 'Portal', member: 'Member (LMS)'}[r.source] || 'Old form'}</div></td>
         <td><div style="font-weight:600">${e(r.full_name)}</div>${sub(r.email)}${sub(r.whatsapp)}
           ${r.existing_user_id && st !== 'enrolled' ? `<div style="font-size:11px;color:var(--gold);margin-top:2px"><i class="fas fa-exclamation-circle"></i> Already has a login</div>` : ''}</td>
         <td>${e(r.course || '—')}${sub(r.location)}${sub(r.timing)}${sub(r.class_format)}
@@ -6511,11 +6509,6 @@ function handleGlobalStudentSearch(value) {
 
 function setStudentViewMode(mode) {
   S.studentViewMode = mode;
-  renderStudentList();
-}
-
-function filterStudents() {
-  S.studentSearch = document.getElementById('student-search')?.value || '';
   renderStudentList();
 }
 
@@ -7097,18 +7090,6 @@ function renderCourses() {
   `).join('');
   // load cohorts for each course card
   S.courses.forEach(c => loadCohortsForCourse(c.id));
-}
-
-async function advanceWeek(cid, delta) {
-  const c = S.courses.find(x => x.id === cid);
-  if (!c) return;
-  const newSession = Math.max(1, Math.min(c.total_sessions, c.current_session + delta));
-  try {
-    const res = await PUT(`/api/admin/courses/${cid}/session`, { current_session: newSession });
-    c.current_session = res.course.current_session;
-    renderCourses();
-    toast(`${c.title}: now on Session ${c.current_session}`);
-  } catch(e) { toast(e.message, true); }
 }
 
 // ── Cohort management ────────────────────────────────────────
@@ -9176,8 +9157,10 @@ async function triggerWelcomeReminders() {
   }
 }
 </script>
-<script src="/static/js/membership-admin.js?v=4"></script>
+<script src="/static/js/membership-admin.js?v=5"></script>
 <script src="/static/js/membership-rewards-admin.js?v=1"></script>
+<script src="/static/js/portfolio-review.js?v=1"></script>
+<script src="/static/js/membership-more-admin.js?v=1"></script>
 </body>
 </html>
 

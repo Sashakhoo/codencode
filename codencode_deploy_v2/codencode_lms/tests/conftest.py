@@ -17,7 +17,8 @@ import membership as mc
 from app import app
 from models import (db, User, Course, Enrollment, Attendance, Certificate, Membership, MembershipCard,
                     MembershipAuditLog, MembershipSetting, LessonReconciliation, Redemption, RewardRule,
-                    RewardTransaction, Referral, ReferralCode, MemberOffer)
+                    RewardTransaction, Referral, ReferralCode, MemberOffer, PortfolioProject, ParentLink, Intake, IntakeSignup,
+                    Submission, QuizAttempt)
 
 
 class FreshClient(FlaskClient):
@@ -57,7 +58,7 @@ def login(user):
 def ctx():
     mc._hits.clear()
     with app.app_context():
-        for model in (Redemption, RewardTransaction, Referral, ReferralCode, MemberOffer, MembershipCard, Membership, MembershipAuditLog, LessonReconciliation,
+        for model in (IntakeSignup, Intake, ParentLink, PortfolioProject, Submission, QuizAttempt, Redemption, RewardTransaction, Referral, ReferralCode, MemberOffer, MembershipCard, Membership, MembershipAuditLog, LessonReconciliation,
                       Attendance, Certificate, Enrollment):
             model.query.delete()
         RewardRule.query.update({'points': 0, 'credit_sen': 0, 'expires_days': 0, 'is_active': False})

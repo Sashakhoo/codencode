@@ -35,7 +35,8 @@ from standards import normalize_phone
 # auto_issue:         approving a registration also issues a card on the first tier
 # *_open:             open that page; until then members see "Opening soon"
 BOOL_SETTINGS = {'enabled': False, 'require_paid': False, 'missed_uses_lesson': False,
-                 'auto_issue': True, 'rewards_open': False, 'referrals_open': False, 'privileges_open': False}
+                 'auto_issue': True, 'rewards_open': False, 'referrals_open': False, 'privileges_open': False,
+                 'portfolio_open': False, 'priority_open': False, 'parent_access': False}
 _LAST_NUMBER = 'last_member_number'
 
 # Lowest to highest. New members start on the first one.
@@ -446,7 +447,7 @@ def _bad(message, code=400):
 def init_app(app, student_required, admin_required, csv_safe):
 
     @app.route('/membership')
-    @app.route('/membership/<any(card, rewards, referrals, portfolio, events, privileges):page>')
+    @app.route('/membership/<any(card, rewards, referrals, portfolio, events, privileges, priority):page>')
     def serve_membership(page=None):
         # Same page as the LMS: it shows its normal login if needed, then
         # membership.js opens the screen that matches this address.

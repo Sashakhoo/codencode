@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Student record | codencode.my</title>
+<link rel="icon" href="/favicon.ico?v=co" sizes="any">
+<link rel="stylesheet" href="/static/css/membership.css?v=2">
+<link rel="stylesheet" href="/static/css/portfolio.css?v=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECE8DC;font-family:Inter,system-ui,-apple-system,'PingFang SC',sans-serif}
+main{max-width:920px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 4px 16px}
+header img{height:30px;display:block}
+header select{font:16px/1.3 inherit;font-family:inherit;border:1px solid #B9B09A;border-radius:10px;padding:8px 10px;background:#fff;color:#1D2A24}
+.mc .pa-name{font-size:clamp(24px,5vw,32px);overflow-wrap:anywhere}
+.pa-score{font-weight:600;color:#08271D;white-space:nowrap}
+.pa-say{margin-top:6px!important}
+.mc-sheet>.mc-li:first-of-type{border-top:0}
+.mc a{color:#80612A}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/static/img/logo_full.png" alt="codencode.my">
+    <select id="lang" aria-label="Language"><option value="0">EN</option><option value="1">中文</option><option value="2">BM</option></select></header>
+  <section class="mc" id="page" aria-live="polite"></section>
+</main>
+<script>
+const T = {   // [English, Chinese, Malay]
+  title: ['Student record', '学员记录', 'Rekod pelajar'],
+  intro: ['For parents. Please don’t forward this link: anyone who has it can see this page.', '家长专用。请勿转发此链接，任何持有链接的人都能查看本页。', 'Untuk ibu bapa. Jangan kongsi pautan ini: sesiapa yang memilikinya boleh melihat halaman ini.'],
+  loading: ['Loading…', '载入中…', 'Memuatkan…'],
+  bad: ['This link doesn’t work', '此链接无效', 'Pautan ini tidak berfungsi'],
+  badText: ['It may have been cancelled, or part of it is missing. Ask Codencode Academy for a new one.', '链接可能已被取消或不完整。请向 Codencode Academy 索取新链接。', 'Pautan mungkin telah dibatalkan atau tidak lengkap. Minta pautan baharu daripada Codencode Academy.'],
+  fail: ['Couldn’t load the page', '无法载入页面', 'Halaman tidak dapat dimuatkan'],
+  failText: ['Check your internet connection, then refresh.', '请检查网络连接后刷新页面。', 'Semak sambungan internet anda, kemudian muat semula.'],
+  contact: ['WhatsApp us', 'WhatsApp 联系我们', 'WhatsApp kami'],
+  lessons: ['Lessons', '课程', 'Pelajaran'],
+  progress: ['{d} of {t} lessons attended, {m} missed, {r} remaining.', '已出席 {d} / {t} 课，缺席 {m} 课，剩余 {r} 课。', '{d} daripada {t} pelajaran dihadiri, {m} terlepas, baki {r}.'],
+  notRecorded: ['The trainer hasn’t recorded any lessons yet.', '导师尚未登记课程出席记录。', 'Jurulatih belum merekodkan sebarang pelajaran.'],
+  noCourses: ['Not enrolled in a course right now.', '目前没有报读课程。', 'Tidak mendaftar dalam mana-mana kursus buat masa ini.'],
+  lesson: ['Lesson {n}', '第 {n} 课', 'Pelajaran {n}'],
+  present: ['Attended', '已出席', 'Hadir'],
+  late: ['Attended, late', '已出席（迟到）', 'Hadir, lewat'],
+  absent: ['Missed', '缺席', 'Tidak hadir'],
+  upcoming: ['Coming up', '即将上课', 'Akan datang'],
+  noUpcoming: ['No classes are scheduled yet.', '暂无排定课程。', 'Belum ada kelas dijadualkan.'],
+  work: ['Assignments', '作业', 'Tugasan'],
+  noWork: ['Nothing handed in yet.', '尚未提交作业。', 'Belum ada tugasan dihantar.'],
+  handedIn: ['Handed in {d}', '提交于 {d}', 'Dihantar {d}'],
+  notGraded: ['Not graded yet', '尚未评分', 'Belum digred'],
+  feedback: ['Teacher: {f}', '导师：{f}', 'Guru: {f}'],
+  quizzes: ['Quizzes (best score)', '测验（最高分）', 'Kuiz (markah terbaik)'],
+  noQuizzes: ['No quizzes completed yet.', '尚未完成测验。', 'Belum ada kuiz diselesaikan.'],
+  passed: ['Passed', '通过', 'Lulus'],
+  notPassed: ['Not passed yet', '尚未通过', 'Belum lulus'],
+  certs: ['Certificates', '证书', 'Sijil'],
+  noCerts: ['No certificates yet.', '暂无证书。', 'Belum ada sijil.'],
+  check: ['Check certificate', '查证证书', 'Semak sijil'],
+  projects: ['Projects', '作品', 'Projek'],
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let lang = 0, D = null, problem = '';
+const pictures = {};        // project id: blob address
+try { lang = Number(localStorage.getItem('portal_lang')) || 0; } catch (e) {}
+const t = (k, v = {}) => T[k][lang].replace(/\{(\w+)\}/g, (_, n) => esc(v[n]));
+const locale = () => ['en-MY', 'zh-CN', 'ms-MY'][lang];
+const day = s => new Date(s + 'T00:00').toLocaleDateString(locale(), {day: 'numeric', month: 'short', year: 'numeric'});
+const when = s => new Date(s).toLocaleString(locale(), {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+// The secret after the # is sent as a header, never as part of an address.
+const get = path => fetch(path, {headers: {'X-Parent-Token': location.hash.slice(1)}, credentials: 'omit', cache: 'no-store'});
+
+const line = (a, b, right = '', more = '') => `<div class="mc-li"><div><h3>${a}</h3><span class="mc-mut">${b}</span>${more}</div>${right}</div>`;
+const sheet = (title, rows, none) => `<div class="mc-sheet"><h2>${t(title)}</h2>${rows.length ? rows.join('') : `<p class="mc-mut pa-say">${t(none)}</p>`}</div>`;
+const join = (...parts) => parts.filter(Boolean).join(' · ');
+
+function course(c) {
+  const steps = c.total && c.total <= 40 ? `<div class="mc-steps" aria-hidden="true">${Array.from({length: c.total}, (_, i) => `<i class="${i < c.completed ? 'd' : ''}"></i>`).join('')}</div>` : '';
+  return `<div class="mc-sheet"><h3>${esc(c.title)}</h3>${steps}<p class="mc-mut">${c.recorded ? t('progress', {d: c.completed, t: c.total, m: c.missed, r: c.remaining}) : t('notRecorded')}</p>
+    ${c.recent.map(r => `<div class="mc-li"><div>${t('lesson', {n: r.session})}</div><span class="mc-tag ${r.status}">${T[r.status] ? t(r.status) : esc(r.status)}</span></div>`).join('')}</div>`;
+}
+function body() {
+  return `<div class="mc-in"><div><h2 class="pa-name">${esc(D.name)}</h2><p class="mc-mut">${t('title')}</p></div><div class="mc-note">${t('intro')}</div>
+    <h2>${t('lessons')}</h2>${D.courses.length ? D.courses.map(course).join('') : `<div class="mc-sheet mc-mut">${t('noCourses')}</div>`}
+    ${sheet('upcoming', D.upcoming.map(u => line(esc(u.title), join(when(u.start), esc(u.course)))), 'noUpcoming')}
+    <div class="mc-2">${sheet('work', D.work.map(w => line(esc(w.title), join(esc(w.course), t('handedIn', {d: day(w.on)})),
+        w.score === null ? `<span class="mc-mut">${t('notGraded')}</span>` : `<span class="pa-score">${w.score} / ${w.max}</span>`,
+        w.feedback ? `<p class="mc-pre pa-say">${t('feedback', {f: w.feedback})}</p>` : '')), 'noWork')}
+      ${sheet('quizzes', D.quizzes.map(q => line(esc(q.title), join(esc(q.course), t(q.passed ? 'passed' : 'notPassed')), `<span class="pa-score">${q.score}%</span>`)), 'noQuizzes')}</div>
+    ${sheet('certs', D.certificates.map(c => line(esc(c.course), join(esc(c.number), day(c.on)), c.number ? `<a href="/verify/${encodeURIComponent(c.number)}" target="_blank" rel="noopener noreferrer">${t('check')}</a>` : '')), 'noCerts')}
+    ${D.projects.length ? `<h2>${t('projects')}</h2><div class="mp-grid">${D.projects.map(p => `<article class="mc-sheet mp-card"><img alt="${esc(p.title)}" data-p="${p.id}" ${pictures[p.id] ? `src="${pictures[p.id]}"` : ''}><div class="mp-body"><h3>${esc(p.title)}</h3><span class="mc-mut">${esc(p.course)}</span>${p.description ? `<p class="mc-pre">${esc(p.description)}</p>` : ''}</div></article>`).join('')}</div>` : ''}</div>`;
+}
+function render() {
+  document.documentElement.lang = ['en', 'zh-CN', 'ms'][lang];
+  $('page').innerHTML = problem ? `<div class="mc-empty"><h2>${t(problem)}</h2><p>${t(problem + 'Text')}</p><a class="mc-btn solid" style="color:#041C13" href="https://wa.me/60196811628" target="_blank" rel="noopener noreferrer">${t('contact')}</a></div>`
+    : D ? body() : `<div class="mc-in mc-mut">${t('loading')}</div>`;
+}
+async function load() {
+  D = null; problem = '';
+  render();
+  try {
+    const r = await get('/api/parent/record');
+    if (r.status === 404) problem = 'bad'; else if (!r.ok) problem = 'fail'; else D = await r.json();
+  } catch (e) { problem = 'fail'; }
+  render();
+  for (const p of D ? D.projects : []) {
+    try {
+      const r = await get(`/api/parent/projects/${p.id}/image`);
+      if (!r.ok) continue;
+      pictures[p.id] = URL.createObjectURL(await r.blob());
+      const img = document.querySelector(`[data-p="${p.id}"]`);
+      if (img) img.src = pictures[p.id];
+    } catch (e) { /* the title still shows */ }
+  }
+}
+$('lang').value = String(lang);
+$('lang').onchange = e => {
+  lang = Number(e.target.value);
+  try { localStorage.setItem('portal_lang', lang); } catch (err) {}
+  render();
+};
+window.addEventListener('hashchange', load);
+load();
+</script>
+</body>
+</html>

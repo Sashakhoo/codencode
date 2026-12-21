@@ -75,7 +75,7 @@ _SMALL = {'bin', 'binti', 'bt', 'bte', 'a/l', 'a/p', 's/o', 'd/o'}
 def tidy_name(value):
     """Collapse spaces, and capitalise a name typed all in capitals or all in
     small letters. Mixed case is left alone, because the person chose it."""
-    name = re.sub(r'\s+', ' ', str(value or '')).strip()
+    name = re.sub(r'\s+', ' ', re.sub(r'[<>]', '', str(value or ''))).strip()     # names are shown on many pages
     letters = [c for c in name if c.isalpha() and c.upper() != c.lower()]
     if not letters or not (all(c.isupper() for c in letters) or all(c.islower() for c in letters)):
         return name

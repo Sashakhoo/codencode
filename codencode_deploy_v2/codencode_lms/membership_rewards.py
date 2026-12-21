@@ -19,7 +19,7 @@ from sqlalchemy.orm import joinedload
 
 import membership as mc
 from membership import _audit, _bad, _digits, _norm
-from models import (db, to_myt, User, Enrollment, Certificate, Registration, Membership, MembershipTier,
+from models import (db, to_myt, User, Enrollment, Certificate, Membership, MembershipTier,
                     RewardRule, RewardTransaction, ReferralCode, Referral, MemberOffer, Redemption)
 
 # enrolment and completion are found automatically; event and achievement are

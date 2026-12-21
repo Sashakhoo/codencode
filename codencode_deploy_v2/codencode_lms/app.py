@@ -32,13 +32,13 @@ load_dotenv()
 
 import click
 from flask import (Flask, request, jsonify, send_from_directory, send_file,
-                   session, g, redirect, url_for, Response)
+                   g, redirect, url_for, Response)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
-from itsdangerous import BadSignature, SignatureExpired, URLSafeSerializer, URLSafeTimedSerializer
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.utils import secure_filename
 
 import io
@@ -52,11 +52,15 @@ from models import (db, to_myt, User, Course, Enrollment, Recording,
                     DiscussionPost, DiscussionReply, PostUpvote,
                     LastLesson, Cohort, Registration, CorporateEnquiry, CourseFeedback,
                     Workshop, WorkshopRun, WorkshopAttendee, WorkshopFeedback,
-                    LessonSlide, MaterialProgress, CalendarEvent)
+                    LessonSlide, MaterialProgress)
 import models as _models
 import gcal
 import membership
+import membership_analytics
 import membership_rewards
+import parent_access
+import portfolio
+import priority
 import standards
 
 # ─────────────────────────────────────────────
@@ -98,23 +102,6 @@ os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'avatars'), exist_ok=True)
 
 _zoom_token_cache = {'token': None, 'expires_at': 0, 'api_url': 'https://api.zoom.us'}
 
-SLIDE_MATERIALS = [
-    (1, 'Session 01: Python Basics and Environment Setup', 'Session_01_Student_Python_Basics_and_Environment_Setup.html'),
-    (2, 'Session 02: Control Flow Decisions and Loops', 'Session_02_Student_Control_Flow_Decisions_and_Loops.html'),
-    (3, 'Session 03: Functions Modules and Reusable Code', 'Session_03_Student_Functions_Modules_and_Reusable_Code.html'),
-    (4, 'Session 04: NumPy and Pandas Data Wrangling', 'Session_04_Student_NumPy_and_Pandas_Data_Wrangling.html'),
-    (5, 'Session 05: Data Visualization Matplotlib and Seaborn', 'Session_05_Student_Data_Visualization_Matplotlib_and_Seaborn.html'),
-    (6, 'Session 06: APIs and Real Data', 'Session_06_Student_APIs and Real Data.html'),
-    (7, 'Session 07: Statistics and Probability', 'Session_07_Student_Statistics and Probability.html'),
-    (8, 'Session 08: Feature Engineering', 'Session_08_Student_Feature Engineering.html'),
-    (9, 'Session 09: Intro to Machine Learning', 'Session_09_Student_Intro to Machine Learning.html'),
-    (10, 'Session 10: Regression Models Predict Any Number', 'Session_10_Student_Regression Models Predict Any Number.html'),
-    (11, 'Session 11: Classification Random Forest and Evaluation', 'Session_11_Student_Classification Random Forest and Evaluation.html'),
-    (12, 'Session 12: Neural Networks and Deep Learning', 'Session_12_Student_Neural Networks and Deep Learning.html'),
-    (13, 'Session 13: LSTM and Time Series Sequential Learning', 'Session_13_Student_LSTM and Time Series Sequential Learning.html'),
-    (14, 'Session 14: Vibe Coding - Building with AI', 'Session_14_Student_Vibe Coding — Building with AI.html'),
-    (15, 'Session 15: Project Planning and Capstone Execution', 'Session_15_Student_Project Planning and Capstone Execution.html'),
-]
 
 
 
@@ -130,12 +117,6 @@ _EMAIL_FROM     = os.environ.get('EMAIL_FROM', 'codencodemy@gmail.com')
 _BREVO_API_KEY  = os.environ.get('BREVO_API_KEY', '')
 _BUSINESS_NAME  = os.environ.get('BUSINESS_NAME',    'CODE N CODE SOLUTION')
 _BUSINESS_SSM   = os.environ.get('BUSINESS_SSM',     '202603072017 (AS0511861-M)')
-_BUSINESS_ADDR  = os.environ.get(
-    'BUSINESS_ADDRESS',
-    "1st Floor - Room 16, 117, Jalan Mutiara Emas 10/19, Taman Mount Austin, "
-    "81100 Johor Bahru, Johor Darul Ta'zim, Malaysia"
-)
-_BUSINESS_PHONE = os.environ.get('BUSINESS_PHONE', '0196811628')
 _BUSINESS_EMAIL = os.environ.get('BUSINESS_EMAIL', 'codencodemy@gmail.com')
 
 # Shared secret with CNC Finance's one-way "invoice paid -> enroll student"
@@ -148,19 +129,12 @@ _FINANCE_SYNC_SECRET = os.environ.get('FINANCE_SYNC_SECRET', '').strip()
 # (that repo's backend/lms_invoices.py). Same shared secret, sent back as
 # x-lms-secret. Leave FINANCE_URL unset to switch the feature off.
 _FINANCE_URL = os.environ.get('FINANCE_URL', '').strip().rstrip('/')
-_BUSINESS_WEBSITE = os.environ.get('BUSINESS_WEBSITE', 'codencode.my')
-_INVOICE_DUE_DAYS = int(os.environ.get('INVOICE_DUE_DAYS', '14'))
-_BANK_NAME = os.environ.get('BANK_NAME', 'MAYBANK')
-_BANK_ACCOUNT_NAME = os.environ.get('BANK_ACCOUNT_NAME', 'CODE N CODE SOLUTION')
-_BANK_ACCOUNT_NO = os.environ.get('BANK_ACCOUNT_NO', '5512 7610 6077')
-_DUITNOW_QR_PATH = os.environ.get('DUITNOW_QR_PATH', '/static/img/duitnow-qr.jpg')
 # Login password for new student accounts (they sign in with their email).
 _DEFAULT_STUDENT_PASSWORD = os.environ.get('DEFAULT_STUDENT_PASSWORD', 'CNC1234').strip() or 'CNC1234'
 
 # ─────────────────────────────────────────────
 # WhatsApp notifications disabled for now
 # ─────────────────────────────────────────────
-_WHATSAPP_DISABLED = True
 
 
 def send_whatsapp(to_phone: str, body: str) -> bool:
@@ -207,12 +181,6 @@ def send_email(to: str, subject: str, html_body: str):
     except Exception as exc:
         app.logger.error('Email send failed to %s: %s', to, _brevo_error_detail(exc))
         return False
-
-
-def send_email_bulk(recipients: list[str], subject: str, html_body: str):
-    """Send the same email to a list of addresses."""
-    results = {r: send_email(r, subject, html_body) for r in recipients}
-    return results
 
 
 def _email_wrapper(title: str, body_html: str) -> str:
@@ -298,27 +266,6 @@ def email_certificate_issued(student_name: str, email: str, course_title: str, c
     return send_email(email, f'Your Certificate for {course_title} is Ready!', _email_wrapper('Certificate Issued 🎓', body))
 
 
-def email_new_material(student_name: str, email: str, course_title: str, material_title: str, session: int):
-    body = f"""
-    <p>Hi <strong>{student_name}</strong>,</p>
-    <p>New content is available in <strong>{course_title}</strong>:</p>
-    <p><strong>Session {session} - {material_title}</strong></p>
-    <a class="btn" href="https://learn.codencode.my">View Material →</a>
-    """
-    return send_email(email, f'New material: {material_title} — codencode.my', _email_wrapper('New Content Available', body))
-
-
-def email_session_reminder(student_name: str, email: str, session_title: str, session_dt: str, zoom_link: str):
-    zoom_btn = f'<a class="btn" href="{zoom_link}">Join Session →</a>' if zoom_link else ''
-    body = f"""
-    <p>Hi <strong>{student_name}</strong>,</p>
-    <p>Reminder: your session is starting soon.</p>
-    <p><strong>{session_title}</strong><br><span class="badge">{session_dt}</span></p>
-    {zoom_btn}
-    """
-    return send_email(email, f'Session reminder: {session_title}', _email_wrapper('Upcoming Session ⏰', body))
-
-
 def email_announcement(student_name: str, email: str, announcement_title: str, announcement_body: str):
     body = f"""
     <p>Hi <strong>{student_name}</strong>,</p>
@@ -326,80 +273,6 @@ def email_announcement(student_name: str, email: str, announcement_title: str, a
     <a class="btn" href="https://learn.codencode.my">View on Portal →</a>
     """
     return send_email(email, announcement_title, _email_wrapper(announcement_title, body))
-
-
-def email_enrollment_confirmation(enrollment) -> bool:
-    """Send class schedule and preparation guide to newly confirmed student."""
-    s = enrollment.student
-    if not s or not s.email:
-        return False
-
-    course = enrollment.course
-
-    # Build schedule lines from class_timing or cohort schedule
-    sched_lines = []
-    if enrollment.class_timing:
-        sched_lines.append(enrollment.class_timing)
-    if enrollment.cohort and enrollment.cohort.schedule:
-        import json as _json
-        try:
-            slots = _json.loads(enrollment.cohort.schedule)
-            for sl in slots:
-                day, st, en = sl.get('day',''), sl.get('start',''), sl.get('end','')
-                if day and st:
-                    sched_lines.append(f'{day}: {st}–{en}')
-        except Exception:
-            pass
-    sched_html = ''.join(f'<li>{ln}</li>' for ln in sched_lines) if sched_lines \
-                 else '<li>To be confirmed — check your student portal</li>'
-
-    # First class date
-    start_html = ''
-    if enrollment.cohort and enrollment.cohort.start_date:
-        start_html = f"<p><strong>First Class:</strong> {enrollment.cohort.start_date.strftime('%A, %d %B %Y')}</p>"
-    elif course.start_date:
-        start_html = f"<p><strong>First Class:</strong> {course.start_date.strftime('%A, %d %B %Y')}</p>"
-
-    # What to prepare — tailored by programme keyword
-    prog = (course.programme or course.title or '').lower()
-    if any(k in prog for k in ('machine learning', ' ml', 'data science', 'deep learning', 'ai ')):
-        prep = [
-            'Laptop — Windows, Mac, or Linux',
-            'Python 3.10+ installed',
-            'Jupyter Notebook or VSCode with Python extension',
-            'pip packages: numpy, pandas, matplotlib, scikit-learn (we will guide installation)',
-            'Stable internet connection (min 5 Mbps)',
-            'Notebook and pen',
-        ]
-    else:
-        prep = [
-            'Laptop — Windows, Mac, or Linux',
-            'Python 3.10+ — <a href="https://www.python.org/downloads/" style="color:#7ec8a0">python.org/downloads</a>',
-            'Visual Studio Code — <a href="https://code.visualstudio.com/" style="color:#7ec8a0">code.visualstudio.com</a>',
-            'Stable internet connection (min 5 Mbps)',
-            'Notebook and pen',
-        ]
-    prep_html = ''.join(f'<li style="margin-bottom:6px">{it}</li>' for it in prep)
-
-    body = f"""
-    <p>Hi <strong>{s.name}</strong>,</p>
-    <p>You are officially enrolled in <strong>{course.title}</strong>. Here is everything you need before your first class.</p>
-    {start_html}
-    <p><strong>Class Schedule:</strong></p>
-    <ul style="color:#A4B4A4;padding-left:18px;margin:6px 0 16px">{sched_html}</ul>
-    <p><strong>What to Prepare:</strong></p>
-    <ul style="color:#A4B4A4;padding-left:18px;margin:6px 0 16px">{prep_html}</ul>
-    <p>Log in to your student portal to view your timetable, materials, and assignments.</p>
-    <a class="btn" href="https://learn.codencode.my">Open Student Portal →</a>
-    <p style="color:#627160;font-size:12px;margin-top:18px">
-      Questions? Email us at <a href="mailto:codencode@gmail.com" style="color:#7ec8a0">codencode@gmail.com</a>
-    </p>
-    """
-    return send_email(
-        s.email,
-        f'You\'re In! Class Details for {course.title} — codencode.my',
-        _email_wrapper('Enrolment Confirmed ✅', body)
-    )
 
 
 # ─────────────────────────────────────────────
@@ -470,10 +343,6 @@ def enrolled_or_staff(course_id):
         return True
     return Enrollment.query.filter_by(
         student_id=current_user.id, course_id=course_id).first() is not None
-
-
-# Keep old name as alias for backwards compat
-enrolled_or_teacher = enrolled_or_staff
 
 
 def recording_visible_to_student_filter(course_id, student_id):
@@ -832,7 +701,7 @@ def public_register():
         experience_level   = data.get('experience_level', ''),
         referral_source    = data.get('referral_source', ''),
         learning_goals     = data.get('learning_goals', '').strip(),
-        course             = data.get('course', ''),
+        course             = str(data.get('course', '')),
         class_format       = data.get('class_format', ''),
         total_fee          = data.get('total_fee', ''),
         payment_preference = data.get('payment_preference', ''),
@@ -842,9 +711,21 @@ def public_register():
         location           = str(data.get('location', '') or '').strip()[:100],
         source             = source,
     )
+    if reg.course.startswith('intake:'):
+        try:
+            priority.reserve_public(reg.course, reg)
+        except priority.Closed as exc:
+            return jsonify({'code': 'intake', 'detail': str(exc)}), 409
+    _finish_registration(reg, data.get('ref'))
+    return jsonify({'ok': True, 'id': reg.id}), 200
+
+
+def _finish_registration(reg, ref=None):
+    """Save a sign-up, email the person and raise the Finance invoice. Used by
+    the public form and by members registering from the LMS."""
     db.session.add(reg)
     db.session.commit()
-    membership_rewards.record_referral(reg, data.get('ref'))
+    membership_rewards.record_referral(reg, ref)
 
     e = {k: html_escape(str(v or '')) for k, v in reg.to_dict().items()}
     detail_lines = ''.join(
@@ -871,8 +752,6 @@ def public_register():
     # or offline Finance never holds up the student's form.
     if _FINANCE_URL:
         threading.Thread(target=_raise_finance_invoice_bg, args=(reg.id,), daemon=True).start()
-
-    return jsonify({'ok': True, 'id': reg.id}), 200
 
 
 # ── CNC Finance invoices for registrations ──────────────────
@@ -1370,7 +1249,8 @@ def api_login():
     if not user or not user.check_password(pw):
         return jsonify({'error': 'Invalid email or password'}), 401
 
-    login_user(user, remember=False)   # session expires when browser closes
+    if not login_user(user, remember=False):   # session expires when browser closes
+        return jsonify({'error': 'This account is switched off. Please contact us.'}), 403
     user.last_login = datetime.utcnow()
     # A6 — log login activity
     try:
@@ -1537,6 +1417,9 @@ def api_mark_watched(rid):
 @app.route('/uploads/videos/<path:filename>')
 @login_required
 def serve_video(filename):
+    if current_user.role == 'student' and not any(
+            enrolled_or_staff(r.course_id) for r in Recording.query.filter_by(filename=filename)):
+        return jsonify({'error': 'Not enrolled'}), 403
     return send_from_directory(
         os.path.join(app.config['UPLOAD_FOLDER'], 'videos'), filename)
 
@@ -1545,81 +1428,12 @@ def serve_video(filename):
 # MATERIALS
 # ─────────────────────────────────────────────
 
-def _slide_materials_for_course(course):
-    title = f'{course.title or ""} {course.programme or ""}'.lower()
-    has_python = 'python' in title
-    has_ml = 'machine learning' in title or 'ml' in title
-    has_ai_workplace = 'ai' in title and 'workplace' in title
-
-    # AI Workplace now has its own curriculum (seeded from the workshop deck),
-    # so no legacy demo decks are auto-seeded for it.
-    if has_ai_workplace:
-        return []
-    # Python Fundamentals and Machine Learning Fundamentals both now have
-    # their own real curriculum (curriculum_seed.py / seed_course_curriculum_materials),
-    # so no legacy generic decks are auto-seeded for either - avoids the same
-    # topics (Feature Engineering, Regression, etc.) showing twice under two
-    # different session numbers.
-    return []
-
-
-def _ensure_slide_materials(course):
-    expected = _slide_materials_for_course(course)
-    if not course or not expected:
-        return
-
-    expected_by_filename = {filename: (session_num, title)
-                            for session_num, title, filename in expected}
-    session_file_pattern = re.compile(r'^Session_(\d+)_Student_.*\.html$')
-    existing_materials = Material.query.filter_by(course_id=course.id).all()
-    changed = False
-
-    for material in existing_materials:
-        if session_file_pattern.match(material.filename or '') and material.filename not in expected_by_filename:
-            db.session.delete(material)
-            changed = True
-
-    existing = {
-        m.filename for m in existing_materials
-        if m.filename in expected_by_filename and m not in db.session.deleted
-    }
-    from sqlalchemy import inspect as sa_inspect
-    material_cols = {c['name'] for c in sa_inspect(db.engine).get_columns('materials')}
-    materials_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'materials')
-
-    for session_num, title, filename in expected:
-        if filename in existing:
-            continue
-        fpath = os.path.join(materials_dir, filename)
-        if not os.path.exists(fpath):
-            continue
-        values = {
-            'course_id': course.id,
-            'session': 0,
-            'title': title,
-            'description': 'Student HTML slides',
-            'filename': filename,
-            'file_type': 'html',
-            'file_size': human_size(fpath),
-        }
-        if 'is_published' in material_cols:
-            values['is_published'] = True
-        if 'order_index' in material_cols:
-            values['order_index'] = session_num
-        db.session.add(Material(**values))
-        changed = True
-    if changed:
-        db.session.commit()
-
-
 @app.route('/api/courses/<int:cid>/materials')
 @login_required
 def api_materials(cid):
     if not enrolled_or_staff(cid):
         return jsonify({'error': 'Not enrolled'}), 403
 
-    course = Course.query.get_or_404(cid)
-    _ensure_slide_materials(course)
     now = datetime.utcnow()
     mats = Material.query.filter_by(course_id=cid).order_by(
         Material.session, Material.order_index, Material.uploaded_at).all()
@@ -1698,10 +1512,6 @@ def serve_material(filename):
             os.path.join(app.config['UPLOAD_FOLDER'], 'materials'), filename)
 
     mats = Material.query.filter_by(filename=filename).all()
-    if not mats and filename in {item[2] for item in SLIDE_MATERIALS}:
-        for course in Course.query.all():
-            _ensure_slide_materials(course)
-        mats = Material.query.filter_by(filename=filename).all()
     # Homework briefs are saved into materials/ too (api_create_assignment),
     # but have an Assignment row rather than a Material row.
     if not mats:
@@ -1721,14 +1531,6 @@ def serve_material(filename):
         filename, as_attachment=as_att)
 
 
-@app.route('/uploads/briefs/<path:filename>')
-@login_required
-def serve_brief(filename):
-    return send_from_directory(
-        os.path.join(app.config['UPLOAD_FOLDER'], 'briefs'),
-        filename, as_attachment=True)
-
-
 # ─────────────────────────────────────────────
 # ASSIGNMENTS
 # ─────────────────────────────────────────────
@@ -1738,7 +1540,7 @@ def api_assignments(cid):
     if not enrolled_or_staff(cid):
         return jsonify({'error': 'Not enrolled'}), 403
 
-    course = Course.query.get_or_404(cid)
+    Course.query.get_or_404(cid)
     assignments = Assignment.query.filter_by(course_id=cid).order_by(
         Assignment.session).all()
 
@@ -1828,6 +1630,9 @@ def api_delete_assignment(aid):
 @app.route('/api/assignments/<int:aid>/submit', methods=['POST'])
 @student_required
 def api_submit(aid):
+    assignment = Assignment.query.get_or_404(aid)
+    if not enrolled_or_staff(assignment.course_id):
+        return jsonify({'error': 'Not enrolled'}), 403
     existing = Submission.query.filter_by(
         assignment_id=aid, student_id=current_user.id).first()
 
@@ -1838,17 +1643,15 @@ def api_submit(aid):
         ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
         if ext not in app.config['ALLOWED_SUBMISSION']:
             return jsonify({'error': f'File type not allowed'}), 400
-        assignment = Assignment.query.get_or_404(aid)
         safe_title  = re.sub(r'[^a-z0-9]+', '', assignment.title.lower()) or 'assignment'
         safe_name   = re.sub(r'[^a-z0-9]+', '', current_user.name.lower()) or 'student'
-        # The student id makes the name unique: two students with the same
-        # (or non-Latin, so blank once sanitised) name must never overwrite
-        # each other's file.
-        stored = f"{safe_title}_{safe_name}_{current_user.id}.{ext}"
+        # The ids make the name unique: two students, or two assignments, with
+        # the same (or non-Latin, so blank once sanitised) name must never
+        # overwrite each other's file.
+        stored = f"{safe_title}_{safe_name}_{aid}_{current_user.id}.{ext}"
         dest = os.path.join(app.config['UPLOAD_FOLDER'], 'submissions')
         os.makedirs(dest, exist_ok=True)
         file.save(os.path.join(dest, stored))
-        original = file.filename
     except Exception as e:
         return jsonify({'error': str(e)}), 400
 
@@ -1857,7 +1660,9 @@ def api_submit(aid):
         # Only delete the previous upload if it is a different file - when a
         # student resubmits the same file type the name is identical, and
         # removing it here would delete the file that was just saved.
-        if existing.filename != stored and os.path.exists(old):
+        # Older uploads could share a name between assignments, so check that too.
+        shared = Submission.query.filter(Submission.filename == existing.filename, Submission.id != existing.id).first()
+        if existing.filename != stored and not shared and os.path.exists(old):
             os.remove(old)
         existing.filename     = stored
         existing.notes        = request.form.get('notes', '')
@@ -2161,6 +1966,9 @@ def _delete_student_records(s):
     if s.avatar_filename:
         files.add(('avatars', s.avatar_filename))
 
+    files |= portfolio.delete_for_user(uid)
+    parent_access.delete_for_user(uid)
+    priority.delete_for_user(uid)
     membership_rewards.delete_for_user(uid)
     membership.delete_for_user(uid)
     # One at a time, so their answers, replies and upvotes go with them.
@@ -2596,7 +2404,11 @@ def course_teacher_profile(cid):
         return jsonify({'error': 'Not enrolled'}), 403
     if not c.teacher:
         return jsonify({'teacher': None})
-    return jsonify({'teacher': c.teacher.to_dict()})
+    profile = c.teacher.to_dict()
+    # Students see this, so leave out the IC number, phone, email and billing details.
+    return jsonify({'teacher': {k: profile[k] for k in (
+        'name', 'initials', 'title', 'bio', 'education', 'experience', 'specializations',
+        'website', 'linkedin', 'avatar_filename')}})
 
 
 # ── Courses ───────────────────────────────────
@@ -2642,6 +2454,8 @@ def admin_courses():
 @login_required
 def api_cohorts(cid):
     if request.method == 'GET':
+        if not enrolled_or_staff(cid):
+            return jsonify({'error': 'Not enrolled'}), 403
         cohorts = Cohort.query.filter_by(course_id=cid).order_by(Cohort.start_date).all()
         return jsonify([c.to_dict() for c in cohorts])
     # POST — admin only
@@ -2739,9 +2553,14 @@ def admin_course_detail(cid):
     c = Course.query.get_or_404(cid)
     if request.method == 'DELETE':
         _models.LessonReconciliation.query.filter_by(course_id=cid).delete()
-        Enrollment.query.filter_by(course_id=cid).delete()
-        db.session.delete(c)
-        db.session.commit()
+        try:
+            Enrollment.query.filter_by(course_id=cid).delete()
+            db.session.delete(c)
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({'error': 'This course still has lessons, assignments or student records, '
+                                     'so it was not deleted.'}), 409
         return jsonify({'ok': True})
     # PUT
     data = request.get_json()
@@ -3305,210 +3124,6 @@ def reset_certificates_command():
     db.session.commit()
     print(f'Deleted {deleted} certificate record(s). Next document number is {next_document_number()}.')
 
-def _seed_demo_old():
-    # ── Courses ────────────────────────────────
-    python_course = Course(
-        title='Python Fundamentals',
-        description='6 theory classes plus 1 project completion class for beginner-friendly Python.',
-        total_sessions=7, current_session=3, programme='Python Fundamentals')
-    python_course.start_date = datetime(2026, 5, 8).date()
-    ml_course = Course(
-        title='Machine Learning Fundamentals',
-        description='Practical ML: NumPy, Pandas, scikit-learn, and real projects.',
-        total_sessions=6, current_session=2, programme='Machine Learning')
-    db.session.add_all([python_course, ml_course])
-    db.session.flush()
-
-    # ── Enrollments with payment status ────────
-    payment_data = {
-        # student_index: (py_status, py_remarks, ml_status, ml_remarks)
-        0: ('paid',    'Full payment received',        'paid',    'Full payment received'),
-        1: ('paid',    'Paid via bank transfer',        'pending', 'Awaiting payment'),
-        2: ('overdue', 'Payment overdue — follow up',  'overdue', 'Reminder sent 3x'),
-        3: ('paid',    'Installment plan completed',   'paid',    'Paid in full'),
-        4: ('pending', 'Partial payment RM200 received','pending', 'Pending balance RM300'),
-        5: ('paid',    'Scholarship — full waiver',    'paid',    'Scholarship student'),
-    }
-    for si, (py_st, py_rm, ml_st, ml_rm) in payment_data.items():
-        db.session.add(Enrollment(
-            student_id=students[si].id, course_id=python_course.id,
-            payment_status=py_st, payment_remarks=py_rm))
-        db.session.add(Enrollment(
-            student_id=students[si].id, course_id=ml_course.id,
-            payment_status=ml_st, payment_remarks=ml_rm))
-    db.session.flush()
-
-    # ── Recordings ─────────────────────────────
-    py_sessions = [
-        (1,1,'Intro to Python & Environment Setup','45:12'),
-        (1,2,'Variables, Data Types & Operators','38:44'),
-        (1,3,'Control Flow: If, Loops, Break & Continue','52:01'),
-        (1,4,'Lists, Tuples, Dictionaries','41:30'),
-        (2,1,'Functions Deep Dive — Args, Kwargs, Scope','58:20'),
-        (2,2,'Reading & Writing Files — CSV, JSON, TXT','44:50'),
-        (2,3,'Modules & Packages — pip & virtualenv','39:15'),
-        (2,4,'Error Handling & Debugging','47:05'),
-        (3,1,'OOP Part 1 — Classes & Objects','55:40'),
-        (3,2,'OOP Part 2 — Inheritance & Polymorphism','49:30'),
-        (4,1,'Pandas: DataFrames, Series, Indexing','62:05'),
-        (4,2,'Data Cleaning — Nulls, Duplicates, Dtypes','55:18'),
-    ]
-    for wk, sn, title, dur in py_sessions:
-        db.session.add(Recording(
-            course_id=python_course.id, week=wk, session_num=sn,
-            title=title, duration=dur, filename='demo_placeholder.mp4'))
-
-    ml_sessions = [
-        (1,1,'Introduction to ML & the Data Science Workflow','48:30'),
-        (1,2,'NumPy Arrays & Vectorised Operations','42:15'),
-        (2,1,'Pandas: DataFrames, Series & Indexing','55:10'),
-        (2,2,'Data Cleaning — Nulls, Duplicates & Dtypes','50:05'),
-        (3,1,'Your First Model: Linear Regression','60:20'),
-        (3,2,'Model Evaluation: MSE, R², Cross-Validation','44:45'),
-        (4,1,'Classification: Logistic Regression','53:00'),
-        (4,2,'Decision Trees & Overfitting','47:30'),
-        (5,1,'Random Forests & Ensemble Methods','58:15'),
-        (5,2,'Evaluation Metrics: Precision, Recall, AUC','41:50'),
-        (6,1,'Feature Engineering & Selection','56:40'),
-        (6,2,'Capstone Project Kickoff & Q&A','38:00'),
-    ]
-    for wk, sn, title, dur in ml_sessions:
-        db.session.add(Recording(
-            course_id=ml_course.id, week=wk, session_num=sn,
-            title=title, duration=dur, filename='demo_placeholder.mp4'))
-    db.session.flush()
-
-    # ── Materials ──────────────────────────────
-    py_materials = [
-        (0, 'Lecture Slides — All Sessions', 'py_slides.zip',            'zip', '2.9 MB'),
-        (0, 'Python Cheat Sheet',            'py_cheat_sheet.py',        'py',  '5.4 KB'),
-        (1, 'Session 1 — Variables, Loops & Lists', 'py_week1_exercises.py','py',  '3.0 KB'),
-        (2, 'Session 2 — Functions',            'py_week2_exercises.py',    'py',  '3.6 KB'),
-        (3, 'Session 3 — OOP: Classes & Objects','py_week3_exercises.py',   'py',  '4.8 KB'),
-        (4, 'Session 4 — Files & Error Handling','py_week4_exercises.py',   'py',  '3.9 KB'),
-        (5, 'Session 5 — Modules & Pythonic Code','py_week5_exercises.py',  'py',  '5.3 KB'),
-        (6, 'Session 6 — Building Real Projects','py_week6_exercises.py',   'py',  '8.8 KB'),
-        (7, 'Session 7 — Project Completion Class', 'py_week7_project_completion.py','py','6.9 KB'),
-    ]
-    for wk, title, fname, ftype, fsize in py_materials:
-        db.session.add(Material(course_id=python_course.id, session=wk,
-            title=title, filename=fname, file_type=ftype, file_size=fsize))
-
-    ml_materials = [
-        (0, 'Lecture Slides — All Sessions',   'ml_slides.zip',                 'zip', '4.7 MB'),
-        (0, 'ML Cheat Sheet',                  'ml_cheat_sheet.py',             'py',  '4.6 KB'),
-        (1, 'Session 1 — NumPy Fundamentals',     'ml_week1_exercises.py',         'py',  '4.3 KB'),
-        (2, 'Session 2 — Pandas Data Wrangling',  'ml_week2_exercises.py',         'py',  '4.7 KB'),
-        (3, 'Session 3 — Your First ML Model',    'ml_week3_exercises.py',         'py',  '4.7 KB'),
-        (4, 'Session 4 — Classification',         'ml_week4_exercises.py',         'py',  '4.5 KB'),
-        (5, 'Session 5 — Random Forest & Eval',   'ml_week5_exercises.py',         'py',  '4.9 KB'),
-        (6, 'Session 6 — Feature Engineering',    'ml_week6_feature_engineering.py','py', '6.3 KB'),
-        (6, 'Session 6 — Capstone Starter',       'ml_week6_capstone.py',          'py',  '7.6 KB'),
-    ]
-    for wk, title, fname, ftype, fsize in ml_materials:
-        db.session.add(Material(course_id=ml_course.id, session=wk,
-            title=title, filename=fname, file_type=ftype, file_size=fsize))
-    db.session.flush()
-
-    # ── Assignments ────────────────────────────
-    py_assignments = [
-        (2, 'Assignment 1 — My Digital Life in Python',
-         'Build a Python script that captures and displays your digital life stats.',
-         'py_assignment1.py', now + timedelta(days=-20)),
-        (4, 'Assignment 2 — Build a Mini Contact Book',
-         'Create a command-line contact book with add, search, update and delete.',
-         'py_assignment2.py', now + timedelta(days=10)),
-    ]
-    asgn_objs = []
-    for wk, title, desc, brief, due in py_assignments:
-        a = Assignment(course_id=python_course.id, session=wk, title=title,
-                       description=desc, brief_file=brief, due_date=due, max_points=100)
-        db.session.add(a)
-        asgn_objs.append(a)
-
-    ml_assignments = [
-        (3, 'Assignment 1 — Predict Who Passes the Course',
-         'Use a classification model to predict student pass/fail outcomes.',
-         'ml_assignment1.py', now + timedelta(days=-10)),
-        (6, 'Assignment 2 — JB House Price Predictor',
-         'Build a regression model to predict house prices in Johor Bahru.',
-         'ml_assignment2.py', now + timedelta(days=14)),
-    ]
-    ml_asgn_objs = []
-    for wk, title, desc, brief, due in ml_assignments:
-        a = Assignment(course_id=ml_course.id, session=wk, title=title,
-                       description=desc, brief_file=brief, due_date=due, max_points=100)
-        db.session.add(a)
-        ml_asgn_objs.append(a)
-    db.session.flush()
-
-    # ── Submissions & Grades ───────────────────
-    py_a1_grades = {0:80, 1:95, 2:60, 3:75, 4:88, 5:92}
-    for si, score in py_a1_grades.items():
-        db.session.add(Submission(
-            assignment_id=asgn_objs[0].id, student_id=students[si].id,
-            filename='assignment1_submission.py', notes='',
-            submitted_at=now + timedelta(days=-18+si),
-            score=score,
-            feedback='Good work!' if score >= 80 else 'Needs improvement.',
-            graded_at=now + timedelta(days=-15)))
-
-    for si in range(4):
-        db.session.add(Submission(
-            assignment_id=asgn_objs[1].id, student_id=students[si].id,
-            filename='assignment2_submission.py',
-            submitted_at=now + timedelta(days=-3+si)))
-
-    ml_a1_grades = {0:78, 1:90, 2:55, 3:82, 4:91, 5:96}
-    for si, score in ml_a1_grades.items():
-        db.session.add(Submission(
-            assignment_id=ml_asgn_objs[0].id, student_id=students[si].id,
-            filename='ml_assignment1_submission.py', notes='',
-            submitted_at=now + timedelta(days=-8+si),
-            score=score,
-            feedback='Good work!' if score >= 80 else 'Needs improvement.',
-            graded_at=now + timedelta(days=-6)))
-
-    # ── Watch logs ─────────────────────────────
-    recs = Recording.query.filter_by(course_id=python_course.id).all()
-    watch_map = {0:8, 1:10, 2:5, 3:7, 4:9, 5:10}
-    for si, count in watch_map.items():
-        for rec in recs[:min(count, len(recs))]:
-            db.session.add(WatchLog(student_id=students[si].id, recording_id=rec.id))
-
-    # ── Attendance ─────────────────────────────
-    # Python course: weeks 1–3; ML course: weeks 1–2
-    py_att = [
-        # (student_index, week, status)
-        (0,1,'present'),(0,2,'present'),(0,3,'present'),
-        (1,1,'present'),(1,2,'present'),(1,3,'late'),
-        (2,1,'absent'), (2,2,'present'),(2,3,'absent'),
-        (3,1,'present'),(3,2,'late'),   (3,3,'present'),
-        (4,1,'present'),(4,2,'present'),(4,3,'present'),
-        (5,1,'present'),(5,2,'present'),(5,3,'present'),
-    ]
-    for si, wk, status in py_att:
-        db.session.add(Attendance(
-            student_id=students[si].id, course_id=python_course.id,
-            session=wk, status=status))
-
-    ml_att = [
-        (0,1,'present'),(0,2,'present'),
-        (1,1,'present'),(1,2,'present'),
-        (2,1,'late'),   (2,2,'absent'),
-        (3,1,'present'),(3,2,'present'),
-        (4,1,'present'),(4,2,'late'),
-        (5,1,'present'),(5,2,'present'),
-    ]
-    for si, wk, status in ml_att:
-        db.session.add(Attendance(
-            student_id=students[si].id, course_id=ml_course.id,
-            session=wk, status=status))
-
-    db.session.commit()
-    print('✓ Demo data seeded (unused)')
-
-
 # ─────────────────────────────────────────────
 # SESSIONS (live class scheduling)
 # ─────────────────────────────────────────────
@@ -3847,6 +3462,65 @@ def api_sessions():
     return jsonify({'session': s.to_dict()}), 201
 
 
+def _student_schedule(student):
+    """One student's live sessions and planned classes."""
+    enrollments = Enrollment.query.filter_by(student_id=student.id).all()
+    enrolled_course_ids = {e.course_id for e in enrollments}
+    participant_session_ids = {p.session_id for p in SessionParticipant.query.filter_by(student_id=student.id).all()}
+    sessions = []
+    for s in Session.query.order_by(Session.start_datetime).all():
+        if s.session_type == 'cohort' and s.course_id in enrolled_course_ids:
+            sessions.append(s)
+        elif s.session_type in ('group', 'private') and s.id in participant_session_ids:
+            sessions.append(s)
+    timetable_items = []
+    for e in enrollments:
+        if not e.course:
+            continue
+        current_week = e.cohort.current_session if e.cohort else e.course.current_session
+        data = _build_timetable(
+            e.course,
+            cohort_id=e.cohort_id,
+            weeks=4,
+            start_week=current_week,
+            include_blank=False
+        )
+        for week in data['weeks']:
+            for row in week['sessions']:
+                if not row.get('date_iso') or not row.get('time_start'):
+                    continue
+                start_dt = datetime.strptime(
+                    f"{row['date_iso']}T{row['time_start']}", '%Y-%m-%dT%H:%M'
+                )
+                timetable_items.append({
+                    'id': f"tt-{e.course_id}-{e.cohort_id or 'course'}-{week['week']}-{row['session_num']}",
+                    'title': row.get('topic') or f"Session {week['week']} Class",
+                    'session_type': 'cohort' if e.cohort_id else 'class',
+                    'course_id': e.course_id,
+                    'course_title': e.course.title,
+                    'cohort_id': e.cohort_id,
+                    'cohort_name': e.cohort.name if e.cohort else '',
+                    'teacher_id': e.cohort.teacher_id if e.cohort and e.cohort.teacher_id else e.course.teacher_id,
+                    'teacher_name': e.cohort.teacher.name if e.cohort and e.cohort.teacher else (e.course.teacher.name if e.course.teacher else ''),
+                    'student_names': [student.name],
+                    'start_datetime': start_dt.strftime('%Y-%m-%dT%H:%M'),
+                    'start_display': start_dt.strftime('%a, %d %b %Y · %I:%M %p'),
+                    'duration_minutes': row.get('duration_minutes') or 60,
+                    'zoom_link': '',
+                    'recording_url': '',
+                    'has_recording': False,
+                    'source': 'planned',
+                })
+    return sessions, timetable_items
+
+
+def _upcoming_classes(student):
+    sessions, planned = _student_schedule(student)
+    now = to_myt(datetime.utcnow()).strftime('%Y-%m-%dT%H:%M')      # class times are Malaysia time
+    return sorted((s for s in [s.to_dict() for s in sessions] + planned if s['start_datetime'] >= now),
+                  key=lambda s: s['start_datetime'])
+
+
 @app.route('/api/sessions/timetable', methods=['GET'])
 @login_required
 def api_sessions_timetable():
@@ -3906,53 +3580,7 @@ def api_sessions_timetable():
                             'source': 'planned',
                         })
     else:
-        enrollments = Enrollment.query.filter_by(student_id=current_user.id).all()
-        enrolled_course_ids = {e.course_id for e in enrollments}
-        participant_session_ids = {p.session_id for p in SessionParticipant.query.filter_by(student_id=current_user.id).all()}
-        sessions = []
-        for s in Session.query.order_by(Session.start_datetime).all():
-            if s.session_type == 'cohort' and s.course_id in enrolled_course_ids:
-                sessions.append(s)
-            elif s.session_type in ('group', 'private') and s.id in participant_session_ids:
-                sessions.append(s)
-        timetable_items = []
-        for e in enrollments:
-            if not e.course:
-                continue
-            current_week = e.cohort.current_session if e.cohort else e.course.current_session
-            data = _build_timetable(
-                e.course,
-                cohort_id=e.cohort_id,
-                weeks=4,
-                start_week=current_week,
-                include_blank=False
-            )
-            for week in data['weeks']:
-                for row in week['sessions']:
-                    if not row.get('date_iso') or not row.get('time_start'):
-                        continue
-                    start_dt = datetime.strptime(
-                        f"{row['date_iso']}T{row['time_start']}", '%Y-%m-%dT%H:%M'
-                    )
-                    timetable_items.append({
-                        'id': f"tt-{e.course_id}-{e.cohort_id or 'course'}-{week['week']}-{row['session_num']}",
-                        'title': row.get('topic') or f"Session {week['week']} Class",
-                        'session_type': 'cohort' if e.cohort_id else 'class',
-                        'course_id': e.course_id,
-                        'course_title': e.course.title,
-                        'cohort_id': e.cohort_id,
-                        'cohort_name': e.cohort.name if e.cohort else '',
-                        'teacher_id': e.cohort.teacher_id if e.cohort and e.cohort.teacher_id else e.course.teacher_id,
-                        'teacher_name': e.cohort.teacher.name if e.cohort and e.cohort.teacher else (e.course.teacher.name if e.course.teacher else ''),
-                        'student_names': [current_user.name],
-                        'start_datetime': start_dt.strftime('%Y-%m-%dT%H:%M'),
-                        'start_display': start_dt.strftime('%a, %d %b %Y · %I:%M %p'),
-                        'duration_minutes': row.get('duration_minutes') or 60,
-                        'zoom_link': '',
-                        'recording_url': '',
-                        'has_recording': False,
-                        'source': 'planned',
-                    })
+        sessions, timetable_items = _student_schedule(current_user)
     session_items = []
     for s in sessions:
         item = s.to_dict()
@@ -4437,47 +4065,6 @@ def api_set_start_date(cid):
 
 
 # ─────────────────────────────────────────────
-# A5 — Material publish/schedule/reorder
-# ─────────────────────────────────────────────
-@app.route('/api/materials/<int:mid>/publish', methods=['PUT'])
-@teacher_required
-def api_material_publish(mid):
-    mat = Material.query.get_or_404(mid)
-    mat.is_published = not (mat.is_published if mat.is_published is not None else True)
-    db.session.commit()
-    return jsonify({'material': mat.to_dict()})
-
-
-@app.route('/api/materials/<int:mid>/schedule', methods=['PUT'])
-@teacher_required
-def api_material_schedule(mid):
-    mat = Material.query.get_or_404(mid)
-    data = request.get_json()
-    publish_at_str = data.get('publish_at', '')
-    if publish_at_str:
-        for fmt in ('%Y-%m-%dT%H:%M', '%Y-%m-%d'):
-            try:
-                mat.publish_at = datetime.strptime(publish_at_str, fmt)
-                break
-            except ValueError:
-                continue
-    else:
-        mat.publish_at = None
-    db.session.commit()
-    return jsonify({'material': mat.to_dict()})
-
-
-@app.route('/api/materials/<int:mid>/order', methods=['PUT'])
-@teacher_required
-def api_material_order(mid):
-    mat = Material.query.get_or_404(mid)
-    data = request.get_json()
-    mat.order_index = int(data.get('order_index', 0))
-    db.session.commit()
-    return jsonify({'material': mat.to_dict()})
-
-
-# ─────────────────────────────────────────────
 # A6 — Analytics CSV export + login activity
 # ─────────────────────────────────────────────
 @app.route('/api/admin/analytics/export')
@@ -4735,17 +4322,6 @@ def admin_send_certificate_email(cert_id):
     if not send_certificate_email(cert):
         return jsonify({'error': 'Email could not be sent. Check email configuration.'}), 500
     return jsonify({'ok': True, 'certificate': cert.to_dict()})
-
-
-def _static_image_data_url(relative_path, mime='image/png'):
-    try:
-        path = os.path.join(app.static_folder or '', relative_path.replace('/', os.sep))
-        with open(path, 'rb') as f:
-            encoded = base64.b64encode(f.read()).decode('ascii')
-        return f'data:{mime};base64,{encoded}'
-    except Exception as exc:
-        app.logger.warning('Could not inline static image %s: %s', relative_path, exc)
-        return ''
 
 
 # Certificate PDF geometry mirrors templates/certificate.html: both lay the page out on a
@@ -5744,10 +5320,6 @@ def api_list_quizzes(cid):
     for q in quizzes:
         d = q.to_dict()
         if current_user.role == 'student':
-            attempts_used = QuizAttempt.query.filter_by(
-                quiz_id=q.id, student_id=current_user.id,
-                submitted_at=None
-            ).count()
             completed = QuizAttempt.query.filter(
                 QuizAttempt.quiz_id == q.id,
                 QuizAttempt.student_id == current_user.id,
@@ -5934,7 +5506,7 @@ def api_quiz_attempt(qid):
             if q.question_type == 'mcq' and user_answer:
                 selected_choice_id = int(user_answer)
                 choice = QuizChoice.query.get(selected_choice_id)
-                is_correct = choice.is_correct if choice else False
+                is_correct = bool(choice and choice.question_id == q.id and choice.is_correct)
                 if is_correct:
                     earned_points += q.points
             elif q.question_type == 'short':
@@ -5976,16 +5548,6 @@ def api_quiz_attempt(qid):
         if completed_count >= (quiz.max_attempts or 2):
             return jsonify({'error': 'Max attempts reached'}), 400
         return jsonify({'quiz': quiz.to_dict(include_questions=True, hide_correct=True)})
-
-
-@app.route('/api/quizzes/<int:qid>/attempts')
-@login_required
-def api_quiz_attempts(qid):
-    attempts = QuizAttempt.query.filter_by(
-        quiz_id=qid, student_id=current_user.id
-    ).filter(QuizAttempt.submitted_at != None)\
-    .order_by(QuizAttempt.submitted_at.desc()).all()
-    return jsonify([a.to_dict() for a in attempts])
 
 
 def _quiz_results_payload(quiz):
@@ -6184,6 +5746,8 @@ def api_delete_reply(rid):
 @login_required
 def api_upvote_discussion(pid):
     post = DiscussionPost.query.get_or_404(pid)
+    if not enrolled_or_staff(post.course_id):
+        return jsonify({'error': 'Not enrolled'}), 403
     existing = PostUpvote.query.filter_by(post_id=pid, user_id=current_user.id).first()
     if existing:
         db.session.delete(existing)
@@ -6207,39 +5771,6 @@ def api_get_discussion(pid):
 
 
 # ─────────────────────────────────────────────
-# S11 — Resume Last Lesson
-# ─────────────────────────────────────────────
-@app.route('/api/courses/<int:cid>/last_lesson', methods=['PUT'])
-@login_required
-def api_set_last_lesson(cid):
-    if current_user.role != 'student':
-        return jsonify({'ok': True})
-    data = request.get_json()
-    material_id = data.get('material_id')
-    if not material_id:
-        return jsonify({'error': 'material_id required'}), 400
-
-    ll = LastLesson.query.filter_by(student_id=current_user.id, course_id=cid).first()
-    if ll:
-        ll.material_id = material_id
-        ll.updated_at = datetime.utcnow()
-    else:
-        ll = LastLesson(student_id=current_user.id, course_id=cid, material_id=material_id)
-        db.session.add(ll)
-    db.session.commit()
-    return jsonify({'ok': True, 'last_lesson': ll.to_dict()})
-
-
-@app.route('/api/courses/<int:cid>/last_lesson')
-@login_required
-def api_get_last_lesson(cid):
-    ll = LastLesson.query.filter_by(student_id=current_user.id, course_id=cid).first()
-    if not ll:
-        return jsonify({'last_lesson': None})
-    return jsonify({'last_lesson': ll.to_dict()})
-
-
-# ─────────────────────────────────────────────
 #  Learn UI  (lesson viewer + practice screens)
 # ─────────────────────────────────────────────
 
@@ -6247,7 +5778,6 @@ def _visible_materials(cid):
     """Materials a student may see for a course, in display order.
     Mirrors the gating in api_materials()."""
     course = Course.query.get_or_404(cid)
-    _ensure_slide_materials(course)
     now = datetime.utcnow()
     _legacy_deck = re.compile(r'^Session_\d+_Student_.*\.html$')
     mats = Material.query.filter_by(course_id=cid).order_by(
@@ -7441,6 +6971,11 @@ def seed_course_curriculum_materials():
 # ─────────────────────────────────────────────
 membership.init_app(app, student_required, admin_required, _csv_safe)
 membership_rewards.init_app(app, student_required, admin_required)
+portfolio.init_app(app, student_required, teacher_required, teacher_can_manage_course,
+                   teacher_student_scope, teacher_manageable_course_ids)
+parent_access.init_app(app, admin_required, _upcoming_classes)
+priority.init_app(app, student_required, admin_required, _finish_registration)
+membership_analytics.init_app(app, admin_required)
 
 with app.app_context():
     try:

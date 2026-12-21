@@ -218,12 +218,13 @@
     $('view-club-' + k).innerHTML = `<section class="mc"><div class="mc-empty">${I(SOON[k])}<h2>${T('mc.soon')}</h2><p>${T('mc.soon.' + k)}</p></div></section>`;
   }, 'mc.' + k);
 
-  window.mcKit = {I, line, locale};       // for membership-rewards.js
+  window.mcKit = {I, line, locale, addView};       // for membership-rewards.js, portfolio.js and priority.js
 
   // Called by bootApp() after login: shows the menu if Member Club is switched
   // on and says which view to open first. Must never stop the LMS from loading.
   const PATHS = {'/membership': 'club', '/membership/card': 'club', '/membership/rewards': 'club-rewards', '/membership/referrals': 'club-refer',
-    '/membership/portfolio': 'club-portfolio', '/membership/events': 'club-events', '/membership/privileges': 'club-privileges'};
+    '/membership/portfolio': 'club-portfolio', '/membership/events': 'club-events', '/membership/privileges': 'club-privileges',
+    '/membership/priority': 'club-priority'};
   // Keep the address in step with the open screen, so a refresh or a copied link returns to it.
   const go = window.switchView;
   window.switchView = function (id) {
