@@ -1519,6 +1519,7 @@
   <link rel="stylesheet" href="/static/css/lms-skin.css?v=5" />
   <link rel="stylesheet" href="/static/css/lms-learn.css?v=5" />
   <link rel="stylesheet" href="/static/css/membership.css?v=2" />
+  <link rel="stylesheet" href="/static/css/portfolio.css?v=1" />
 </head>
 <body>
 
@@ -1653,6 +1654,9 @@
         <button class="nav-item" onclick="switchView('club-events')">
           <i class="fas fa-calendar-check"></i><span data-i18n="mc.events">Member Events</span>
         </button>
+        <button class="nav-item" onclick="switchView('club-priority')">
+          <i class="fas fa-ticket-alt"></i><span data-i18n="mi.title">Priority Registration</span>
+        </button>
         <button class="nav-item" onclick="switchView('club-privileges')">
           <i class="fas fa-star"></i><span data-i18n="mc.privileges">Exclusive Privileges</span>
         </button>
@@ -1678,6 +1682,11 @@
         <button class="nav-item" onclick="switchView('t-grading')">
           <i class="fas fa-check-double"></i><span data-i18n="th.grading">Grading</span>
           <span class="nav-badge" id="ungraded-badge" style="display:none">0</span>
+        </button>
+        <!-- Shown by static/js/portfolio.js once an admin opens portfolios -->
+        <button class="nav-item" id="mp-teacher-nav" style="display:none" onclick="switchView('t-portfolio')">
+          <i class="fas fa-folder"></i><span data-i18n="mpr.title">Portfolios</span>
+          <span class="nav-badge" id="mp-review-badge" style="display:none">0</span>
         </button>
         <button class="nav-item" onclick="switchView('t-students')">
           <i class="fas fa-users"></i><span data-i18n="th.students">Students</span>
@@ -3096,6 +3105,7 @@ async function bootApp() {
 
   // 4. Load view content — fire-and-forget (switchView has its own internal error handling)
   switchView(firstView).catch(() => {});
+  if (isTeacher && window.mpTeacherNav) mpTeacherNav();
   loadNotifications().catch(() => {});
 }
 
@@ -3270,13 +3280,6 @@ function toggleWeek(btn) {
 
 // ── Render helpers ────────────────────────────────────
 
-function statusBadge(sub, maxPoints) {
-  if (!sub) return `<span class="status-badge status-pending">${T('status.pending')}</span>`;
-  if (sub.score !== null && sub.score !== undefined)
-    return `<span class="status-badge status-graded">${T('status.graded', { s: sub.score, m: maxPoints })}</span>`;
-  return `<span class="status-badge status-submitted">${T('status.submitted')}</span>`;
-}
-
 function fileIcon(type) {
   const map = { pdf:'pdf', py:'py', ipynb:'py', zip:'zip', csv:'zip', mp4:'mp4', mov:'mp4' };
   const cls = map[type] || 'zip';
@@ -3440,36 +3443,6 @@ async function loadVideos() {
         </div>
       </div>`;
   }).join('');
-}
-
-function toggleSlidePreview(slideId) {
-  const el = document.getElementById('slide-preview-' + slideId);
-  if (!el) return;
-  const isHidden = el.style.display === 'none' || el.style.display === '';
-  el.style.display = isHidden ? 'block' : 'none';
-}
-
-function slideNumberForMaterial(m) {
-  const match = String(m.filename || '').match(/^Session_(\d+)_Student_/);
-  return match ? match[1] : '';
-}
-
-function slideAccessKey(num) {
-  const n = parseInt(num, 10);
-  if (!n) return '';
-  const course = STATE.courses.find(c => c.id === STATE.courseId) || {};
-  const title = String(course.title || '').toLowerCase();
-  if (title.includes('ai') && title.includes('workplace')) return 'ai-for-workplace';
-  if (title.includes('python') && (title.includes('machine learning') || title.includes('ml'))) return 'python-machine-learning';
-  if (title.includes('python')) return 'python-programming-bootcamp';
-  if (title.includes('machine learning') || title.includes('ml')) return 'ml-fundamentals';
-  return n <= 7 ? 'python-programming-bootcamp' : 'ml-fundamentals';
-}
-
-function slidePublicUrl(m) {
-  const num = slideNumberForMaterial(m);
-  const access = slideAccessKey(num);
-  return num ? `https://codencode.my/codencode-slides/session-${num}/index.html?access=${access}` : '';
 }
 
 async function loadGrades() {
@@ -3734,7 +3707,7 @@ async function renderGradingTable(aid, title, maxPoints) {
             <td>
               <div class="student-chip">
                 <div class="student-dot">${(s.student_name||'').split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}</div>
-                ${s.student_name}
+                ${esc(s.student_name)}
               </div>
             </td>
             <td style="font-family:var(--font-m);font-size:11px">${s.submitted_at||''}</td>
@@ -3750,7 +3723,7 @@ async function renderGradingTable(aid, title, maxPoints) {
             </td>
             <td>
               <input class="grade-input" type="text" style="width:140px"
-                     id="fb-${s.id}" value="${s.feedback||''}" placeholder="${T('ph.feedback')}" />
+                     id="fb-${s.id}" value="${esc(s.feedback)}" placeholder="${T('ph.feedback')}" />
             </td>
             <td>
               ${s.score !== null && s.score !== undefined
@@ -4242,19 +4215,6 @@ function openGradeModal(sid, studentName, asgnTitle) {
   document.getElementById('grade-modal').classList.add('open');
 }
 
-async function saveQuickGrade() {
-  const sid   = STATE.activeSubmissionId;
-  const score = parseInt(document.getElementById('quick-grade-score').value);
-  const fb    = document.getElementById('quick-grade-feedback').value;
-  if (isNaN(score)) { showToast(T('toast.enterScore'), true); return; }
-  try {
-    await POST(`/api/submissions/${sid}/grade`, { score, feedback: fb });
-    showToast(T('toast.gradeSavedNotified'));
-    closeModal('grade-modal');
-    await loadTeacherDashboard();
-  } catch(e) { showToast(e.message, true); }
-}
-
 // ── Video modal ──
 function openVideoModal(rid, title, duration) {
   document.getElementById('video-modal-title').textContent    = title;
@@ -4460,7 +4420,7 @@ async function loadNotifications() {
         ? `<div style="padding:20px;text-align:center;color:var(--muted);font-family:var(--font-m);font-size:11px">${T('x.noNotifications')}</div>`
         : arr.map(n => `
           <div style="padding:12px 16px;border-bottom:1px solid var(--border);background:${n.read_at ? 'transparent' : 'rgba(0,220,180,0.04)'}">
-            <div style="font-family:var(--font-m);font-size:11px;color:var(--white);margin-bottom:3px">${n.message}</div>
+            <div style="font-family:var(--font-m);font-size:11px;color:var(--white);margin-bottom:3px">${esc(n.message)}</div>
             <div style="font-family:var(--font-m);font-size:10px;color:var(--muted)">${n.created_at}</div>
           </div>`).join('');
     }
@@ -4615,7 +4575,6 @@ function renderTTTab(tab) {
 //  TEACHER SESSION SCHEDULER
 // ══════════════════════════════════════════════════════
 
-let _editingSessionId = null;
 
 async function loadTeacherSessions() {
   // Populate course selector
@@ -4885,22 +4844,6 @@ async function saveRecordingUrl() {
 }
 
 // Legacy timetable functions (still used by old API if needed)
-async function saveAllTopics() {
-  const inputs = document.querySelectorAll('.tt-topic-input');
-  let saved = 0;
-  for (const inp of inputs) {
-    const week  = parseInt(inp.dataset.week);
-    const snum  = parseInt(inp.dataset.snum);
-    const topic = inp.value.trim();
-    const notes = inp.dataset.notes || '';
-    try {
-      await PUT(`/api/courses/${STATE.courseId}/timetable`, { week, session_num: snum, topic, notes });
-      saved++;
-    } catch(e) {}
-  }
-  showToast(`${saved} sessions saved!`);
-}
-
 async function saveStartDate() {
   const val = document.getElementById('tt-start-date-input')?.value;
   if (!val) { showToast(T('toast.pickDate'), true); return; }
@@ -6470,26 +6413,6 @@ document.addEventListener('click', e => {
 //  S11 — Resume Last Lesson
 // ══════════════════════════════════════════════════════
 
-async function trackLastLesson(materialId) {
-  if (STATE.user?.role !== 'student' || !STATE.courseId) return;
-  try {
-    await PUT(`/api/courses/${STATE.courseId}/last_lesson`, { material_id: materialId });
-  } catch(e) {}
-}
-
-async function resumeLastLesson() {
-  if (!STATE.courseId) return;
-  try {
-    const data = await GET(`/api/courses/${STATE.courseId}/last_lesson`);
-    if (data.last_lesson) {
-      showToast(T('toast.resuming', {v: data.last_lesson.material_title}));
-      learnOpenLesson(data.last_lesson.material_id);
-    } else {
-      showToast(T('toast.noResume'), true);
-    }
-  } catch(e) { showToast(e.message, true); }
-}
-
 // ══════════════════════════════════════════════════════
 //  S5/T2 — Quizzes (Student)
 // ══════════════════════════════════════════════════════
@@ -6818,7 +6741,6 @@ async function deleteQuestion(qid, qqid) {
 // ══════════════════════════════════════════════════════
 
 let _discWeek = null;
-let _discViewingPost = null;
 
 async function loadDiscussion() {
   if (!STATE.courseId) return;
@@ -6888,7 +6810,7 @@ async function renderDiscussionList(containerId, isTeacher) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${pinBadge}${resBadge}
-            <span style="font-family:var(--font-d);font-size:13px;font-weight:600">${p.title || p.body.slice(0,60)}</span>
+            <span style="font-family:var(--font-d);font-size:13px;font-weight:600">${esc(p.title || p.body.slice(0,60))}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px">
             ${teacherControls}
@@ -6898,7 +6820,7 @@ async function renderDiscussionList(containerId, isTeacher) {
           </div>
         </div>
         <div style="font-family:var(--font-m);font-size:11px;color:var(--muted);margin-top:6px">
-          ${p.author_name} · ${p.time_ago}${p.session ? ' · Session '+p.session : ''} · <i class="fas fa-comment"></i> ${p.reply_count}
+          ${esc(p.author_name)} · ${p.time_ago}${p.session ? ' · Session '+p.session : ''} · <i class="fas fa-comment"></i> ${p.reply_count}
         </div>
       </div>`;
     }).join('');
@@ -6921,22 +6843,22 @@ async function openDiscussionPost(pid, isTeacher) {
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
           <div style="display:flex;align-items:center;gap:8px">
             <div style="width:26px;height:26px;background:var(--cyan-dim);border:1px solid var(--border-strong);display:grid;place-items:center;font-size:10px;color:var(--cyan)">${r.author_initials}</div>
-            <span style="font-family:var(--font-m);font-size:11px;font-weight:600">${r.author_name}</span>
+            <span style="font-family:var(--font-m);font-size:11px;font-weight:600">${esc(r.author_name)}</span>
             ${r.is_instructor ? `<span style="background:var(--cyan-dim);color:var(--cyan);border:1px solid var(--cyan);font-family:var(--font-c);font-size:9px;padding:2px 6px;letter-spacing:0.08em">INSTRUCTOR</span>` : ''}
             <span style="font-family:var(--font-c);font-size:10px;color:var(--muted)">${r.time_ago}</span>
           </div>
           ${isTeacher || r.author_id === STATE.user?.id ? `<button class="btn-action red" style="font-size:9px;padding:2px 6px" onclick="deleteReply(${r.id},${pid},${isTeacher})"><i class="fas fa-trash"></i></button>` : ''}
         </div>
-        <div style="font-family:var(--font-m);font-size:12px;line-height:1.6">${r.body}</div>
+        <div style="font-family:var(--font-m);font-size:12px;line-height:1.6;white-space:pre-wrap">${esc(r.body)}</div>
       </div>`).join('');
 
     viewEl.innerHTML = `
       <button class="btn-action ghost" style="margin-bottom:16px" onclick="backToDiscussionList(${isTeacher})"><i class="fas fa-arrow-left"></i> Back</button>
       <div class="card">
         <div style="padding:20px 24px">
-          <div style="font-family:var(--font-d);font-size:18px;font-weight:700;margin-bottom:8px">${p.title || ''}</div>
-          <div style="font-family:var(--font-m);font-size:12px;line-height:1.7;margin-bottom:12px">${p.body}</div>
-          <div style="font-family:var(--font-c);font-size:10px;color:var(--muted)">${p.author_name} · ${p.time_ago}${p.session ? ' · Session '+p.session : ''}</div>
+          <div style="font-family:var(--font-d);font-size:18px;font-weight:700;margin-bottom:8px">${esc(p.title)}</div>
+          <div style="font-family:var(--font-m);font-size:12px;line-height:1.7;margin-bottom:12px;white-space:pre-wrap">${esc(p.body)}</div>
+          <div style="font-family:var(--font-c);font-size:10px;color:var(--muted)">${esc(p.author_name)} · ${p.time_ago}${p.session ? ' · Session '+p.session : ''}</div>
         </div>
         <div style="padding:0 24px 20px">
           <div style="font-family:var(--font-c);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">${p.reply_count} Replies</div>
@@ -7063,24 +6985,6 @@ async function loadCertificates() {
 // ══════════════════════════════════════════════════════
 //  A5 — Material publish/schedule (Teacher)
 // ══════════════════════════════════════════════════════
-
-async function toggleMaterialPublish(mid) {
-  try {
-    const data = await PUT(`/api/materials/${mid}/publish`);
-    showToast(data.material.is_published ? T('toast.materialPublished') : T('tj.materialUnpublished'));
-    await loadTeacherMaterials();
-  } catch(e) { showToast(e.message, true); }
-}
-
-async function scheduleMaterial(mid) {
-  const dt = prompt('Schedule publish at (YYYY-MM-DDTHH:MM), leave blank to clear:');
-  if (dt === null) return;
-  try {
-    await PUT(`/api/materials/${mid}/schedule`, { publish_at: dt });
-    showToast(dt ? T('tj.scheduledFor', {dt}) : T('tj.scheduleCleared'));
-    await loadTeacherMaterials();
-  } catch(e) { showToast(e.message, true); }
-}
 
 // Update VIEW_TITLES for new views
 VIEW_TITLES['t-quizzes'] = 'Quiz Builder';
@@ -7269,9 +7173,6 @@ const LRN = STATE.learn;
 
 function learnExit()  { switchView('dashboard'); }
 function learnGo(id)  { switchView(id); }
-
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => (
-  {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 async function learnEnsureOutline(force){
   if (!STATE.courseId) return null;
@@ -7829,7 +7730,10 @@ VIEW_LOADERS['practice'] = loadPractice;
 VIEW_TITLES['learn']     = 'Materials';
 VIEW_TITLES['practice']  = 'Quiz';
 </script>
-<script src="/static/js/membership.js?v=2"></script>
+<script src="/static/js/membership.js?v=3"></script>
 <script src="/static/js/membership-rewards.js?v=1"></script>
+<script src="/static/js/portfolio-review.js?v=1"></script>
+<script src="/static/js/portfolio.js?v=1"></script>
+<script src="/static/js/priority.js?v=1"></script>
 </body>
 </html>

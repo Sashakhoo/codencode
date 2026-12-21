@@ -146,6 +146,7 @@ const T = {
   badPhone:['Please enter a valid phone number, with the country code if it is not Malaysian.','请输入有效的电话号码。非马来西亚号码请加上国家区号。','Sila masukkan nombor telefon yang sah, dengan kod negara jika bukan nombor Malaysia.'],
   sending:['Sending…','提交中…','Menghantar…'],
   cont:['Continue','继续','Teruskan'],
+  badIntake:['This class has just filled up or closed. Please choose another.','此班次已满或已截止报名，请选择其他课程。','Kelas ini baru sahaja penuh atau ditutup. Sila pilih yang lain.'],
   orWa:['You can also WhatsApp us at +60 19-681 1628.','您也可以 WhatsApp +60 19-681 1628 联系我们。','Anda juga boleh WhatsApp +60 19-681 1628.'],
 };
 let lang = 0, active = null;
@@ -162,7 +163,18 @@ const HRDC_BADGES = `<span class="hrdc-badges">
 const LOCATIONS = ['Johor Bahru','Kuala Lumpur','Penang','Ipoh','Online'];
 const RATINGS = [[5,['Excellent','非常好','Cemerlang']],[4,['Good','好','Baik']],[3,['Average','一般','Sederhana']],[2,['Fair','较差','Kurang']],[1,['Poor','差','Lemah']]];
 const options = arr => `<option value="">${tr('select')}</option>` + arr.map(v => `<option>${esc(v)}</option>`).join('');
-const courseOptions = () => options([]) + COURSES.map(c => `<option value="${esc(c.name)}">${esc(lang === 1 && c.zh || c.name)}</option>`).join('');
+const courseOptions = intakes => options([]) + (intakes ? intakeOptions() : '') + COURSES.map(c => `<option value="${esc(c.name)}">${esc(lang === 1 && c.zh || c.name)}</option>`).join('');
+// Classes with a start date that are open to the public. Their value is "intake:5".
+let INTAKES = [];
+const intakeOptions = () => INTAKES.length ? `<optgroup label="${tr(['Upcoming classes','即将开课','Kelas akan datang'])}">${INTAKES.map(i => {
+  const c = COURSES.find(x => x.name === i.course), day = new Date(i.starts_on + 'T00:00').toLocaleDateString(['en-MY','zh-CN','ms-MY'][lang], {day:'numeric', month:'short', year:'numeric'});
+  return `<option value="intake:${i.id}">${esc([lang === 1 && c && c.zh || i.course, day, i.details].filter(Boolean).join(' · '))}</option>`;
+}).join('')}</optgroup>` : '';
+const loadIntakes = async () => {
+  try { const r = await fetch('/api/public/intakes'); if (r.ok) INTAKES = await r.json(); } catch (e) { return; }
+  const select = active === 'register' && document.querySelector('#f [name=course]');
+  if (select && !select.querySelector('optgroup')) select.options[0].insertAdjacentHTML('afterend', intakeOptions());
+};
 const field = (label, control) => `<div class="field"><label class="form-label">${tr(label)}</label>${control}</div>`;
 const honeypot = `<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>`;
 
@@ -189,7 +201,7 @@ const VIEWS = {
       ${field(['Full name','姓名','Nama penuh'], `<input class="form-input" name="full_name" required maxlength="100" autocomplete="name">`)}
       ${field(['Email address','电子邮箱','E-mel'], `<input class="form-input" name="email" type="email" required maxlength="150" autocomplete="email">`)}
       ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
-      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions()}</select>`)}
+      ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions(true)}</select>`)}
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
       ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
@@ -333,7 +345,7 @@ function open(key) {
       try {
         const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(toBody(new FormData(f)))});
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.code === 'phone' ? tr('badPhone') : j.detail || 'Something went wrong.');
+        if (!r.ok) throw new Error(j.code === 'phone' ? tr('badPhone') : j.code === 'intake' ? tr('badIntake') : j.detail || 'Something went wrong.');
         f.innerHTML = `<div class="notice ok"><i class="fas fa-check-circle"></i> ${tr(okText)}</div>`;
       } catch (err) {
         msg.className = 'notice err'; msg.textContent = err.message + ' ' + tr('orWa');
@@ -355,6 +367,7 @@ $('lang').onchange = e => {
 document.documentElement.lang = ['en','zh','ms'][lang];
 renderHome();
 if (REF || new URLSearchParams(location.search).get('form') === 'register') open('register');
+loadIntakes();
 </script>
 </body>
 </html>

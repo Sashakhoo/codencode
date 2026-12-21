@@ -1,12 +1,12 @@
 """Deleting a student removes everything that points to them, and nobody else's."""
 import os
-from datetime import datetime
+from datetime import date, datetime
 
 from conftest import issue, login, make_user, mark
 
 from app import app
-from models import (db, Assignment, Certificate, DiscussionPost, DiscussionReply,
-                    LastLesson, Material, MaterialProgress, Notification, PostUpvote,
+from models import (db, Assignment, Certificate, DiscussionPost, DiscussionReply, Intake, IntakeSignup, ParentLink, Registration,
+                    LastLesson, Material, MaterialProgress, Notification, PortfolioProject, PostUpvote,
                     Quiz, QuizAnswer, QuizAttempt, Recording, Session, SessionParticipant, Submission, User,
                     WatchLog, Workshop, WorkshopAttendee, WorkshopFeedback, WorkshopRun)
 
@@ -32,6 +32,10 @@ def fill(u, other, course):
     attempt = add(QuizAttempt(quiz_id=quiz.id, student_id=u.id))
     post, theirs = add(DiscussionPost(course_id=cid, author_id=u.id, body='x')), add(DiscussionPost(course_id=cid, author_id=other.id, body='y'))
     name = f'del_{u.id}.py'
+    today = date.today()
+    intake = add(Intake(course='C', starts_on=today, member_from=today, public_from=today))
+    reg = add(Registration(full_name='N', whatsapp='1', email=u.email))
+    add(ParentLink(student_id=u.id, label='Mum', token_hash=f'h{u.id}'), IntakeSignup(intake_id=intake.id, registration_id=reg.id, user_id=u.id))
     add(WatchLog(student_id=u.id, recording_id=rec.id), Submission(assignment_id=work.id, student_id=u.id, filename=name),
         Submission(assignment_id=work.id, student_id=other.id, filename=f'del_{other.id}.py'),
         SessionParticipant(session_id=meet.id, student_id=u.id), Notification(user_id=u.id, message='N'),
@@ -40,6 +44,7 @@ def fill(u, other, course):
         DiscussionReply(post_id=theirs.id, author_id=u.id, body='r'), PostUpvote(post_id=theirs.id, user_id=u.id),
         PostUpvote(post_id=post.id, user_id=other.id), LastLesson(student_id=u.id, course_id=cid, material_id=mat.id),
         MaterialProgress(student_id=u.id, material_id=mat.id),
+        PortfolioProject(user_id=u.id, course_id=cid, title='P', image=f'del_{u.id}.jpg'),
         WorkshopFeedback(run_id=run.id, attendee_id=seat.id, event_rating=5))
     db.session.commit()
     return name, run.id, theirs.id

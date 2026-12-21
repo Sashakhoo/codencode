@@ -33,3 +33,10 @@
 .mca-hist{display:grid;gap:8px;margin-top:8px;font-size:12.5px}.mca-hist div{display:flex;justify-content:space-between;gap:14px}.mca-hist b{white-space:nowrap}
 .mca-dialog summary{cursor:pointer;font-weight:500;font-size:13px}
 .mca-use[hidden]{display:none}
+/* intakes, parents, analytics */
+.mca-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin-bottom:16px}
+.mca-tile{padding:18px;display:grid;gap:4px}.mca-tile b{font-size:28px;line-height:1.2;font-weight:600}
+.mca-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+.mca-bars{width:100%;min-width:0!important;border-collapse:collapse;margin-top:12px;font-size:13px}.mca-bars th,.mca-bars td{padding:5px 0;border:0;background:none;text-transform:none;letter-spacing:0;font-size:13px;color:inherit;font-family:inherit}
+.mca-bars th{text-align:left;font-weight:400;white-space:nowrap;padding-right:12px;width:1%}.mca-bars td:last-child{text-align:right;width:36px;font-variant-numeric:tabular-nums}
+.mca-bars i{display:block;height:14px;background:#1F7A55;border-radius:0 4px 4px 0}.mca-bars tr:hover i{background:#12583A}
