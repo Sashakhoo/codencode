@@ -51,6 +51,9 @@ Phase 2 adds six more the same way: `reward_rules`, `reward_transactions`, `refe
 
 ## Rewards, referrals and privileges
 - Points and course credit (RM) are separate balances, worked out from approved entries in `reward_transactions`. There is no cash withdrawal.
+- Enrolment and completion points are per paid course hour. Set each course's hours in Settings; a course without hours earns nothing. Half a point rounds up. Free places (payment amount 0) and completions without a paid enrolment earn nothing.
+- Lifetime points are a third record that only decides the tier: 100 per completed paid hour, added when an admin approves a completion. Claims, expiry and bonus points never touch them. A member moves up at 2,800 (Premium) and 5,600 (Elite), set in `TIER_POINTS` in `membership.py`, and never moves down automatically.
+- After a refund, correct the points and the lifetime points in Members > Points, then lower the tier by hand if needed. Each step is logged.
 - All reward rules start off and at zero. Turning on enrolment or completion proposes points from that moment, never for earlier activity, and an admin approves each entry. Event and achievement points are awarded by hand.
 - Changing a rule affects new entries only. Spending uses the points that expire soonest.
 - A referral can be approved once the new student is enrolled and has paid. Self-referrals, existing students and repeat rewards are refused; a phone number shared with the member needs a second confirmation. Members see dates and status, never who signed up.

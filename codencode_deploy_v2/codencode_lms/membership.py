@@ -41,6 +41,9 @@ _LAST_NUMBER = 'last_member_number'
 
 # Lowest to highest. New members start on the first one.
 TIERS = (('classic', 'Classic'), ('premium', 'Premium'), ('elite', 'Elite'))
+# Lifetime points that reach each tier, and what one completed paid hour adds.
+TIER_POINTS = {'classic': 0, 'premium': 2800, 'elite': 5600}
+TIER_POINTS_PER_HOUR = 100
 # Printed card: lighter corner, darker corner. Keep in step with membership.css.
 CARD_COLOURS = {'classic': ('#0F4530', '#041C13'), 'premium': ('#1D3557', '#0E1B2E'),
                 'elite': ('#262626', '#0D0D0D')}

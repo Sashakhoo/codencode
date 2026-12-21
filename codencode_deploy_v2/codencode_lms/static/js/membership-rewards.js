@@ -7,6 +7,11 @@
     'mr.credit': ['Course credit', '课程抵用金', 'Kredit kursus'],
     'mr.available': ['Rewards you can claim', '可兑换奖励', 'Ganjaran boleh dituntut'],
     'mr.expiry': ['{n} points expire on {d}', '{n} 积分将于 {d} 到期', '{n} mata luput pada {d}'],
+    'mr.life': ['Lifetime points', '累计积分', 'Mata sepanjang hayat'],
+    'mr.toNext': ['{n} more to reach {t}', '再获 {n} 分即可升级至 {t}', '{n} lagi untuk mencapai {t}'],
+    'mr.nextSoon': ['You have enough points for {t}. We’ll update your tier.', '您的积分已达 {t} 等级，我们会为您更新。', 'Mata anda mencukupi untuk {t}. Kami akan mengemas kini peringkat anda.'],
+    'mr.topTier': ['You’re on our highest tier.', '您已达到最高等级。', 'Anda berada di peringkat tertinggi.'],
+    'mr.lifeHelp': ['You earn {n} for every paid course hour you complete. Claiming rewards never lowers your lifetime points or your tier.', '每完成一个付费课时可获 {n} 分。兑换奖励不会减少累计积分，也不会影响您的等级。', 'Anda memperoleh {n} bagi setiap jam kursus berbayar yang diselesaikan. Menuntut ganjaran tidak mengurangkan mata sepanjang hayat atau peringkat anda.'],
     'mr.catalogue': ['Rewards', '奖励', 'Ganjaran'],
     'mr.privileges': ['Your privileges', '您的礼遇', 'Keistimewaan anda'],
     'mr.noRewards': ['No rewards are available right now. Your points stay in your balance.', '目前暂无可兑换的奖励，您的积分会保留在余额中。', 'Tiada ganjaran buat masa ini. Mata anda kekal dalam baki.'],
@@ -116,8 +121,15 @@
       `<div class="mc-amt"><b>${show(t.amount)}</b>${t.status === 'approved' ? '' : tag(t.status)}</div>`)).join('') : note('mr.noHistory')}</div>`;
   }
 
+  function tierProgress() {
+    const {lifetime, next, per_hour} = R.tier, left = next ? next.at - lifetime : 0;
+    return `<div class="mc-sheet"><h2>${T('mr.life')}: ${num(lifetime)}</h2>
+      ${next ? `<progress class="mc-prog" max="${next.at}" value="${lifetime}" aria-label="${T('mr.life')}"></progress>` : ''}
+      <p><b>${!next ? T('mr.topTier') : left > 0 ? T('mr.toNext', {n: num(left), t: next.name}) : T('mr.nextSoon', {t: next.name})}</b></p><p class="mc-mut">${T('mr.lifeHelp', {n: per_hour})}</p></div>`;
+  }
+
   const PAGES = {
-    'club-rewards': ['rewards', () => `<div class="mc-figs mc-figs3">${fig('mr.points', num(R.points.balance), R.points.next_expiry ? T('mr.expiry', {n: num(R.points.next_expiry.amount), d: day(R.points.next_expiry.on)}) : '')}${fig('mr.pending', num(R.points.pending))}${fig('mr.credit', rm(R.credit.balance))}</div>
+    'club-rewards': ['rewards', () => `<div class="mc-figs mc-figs3">${fig('mr.points', num(R.points.balance), R.points.next_expiry ? T('mr.expiry', {n: num(R.points.next_expiry.amount), d: day(R.points.next_expiry.on)}) : '')}${fig('mr.pending', num(R.points.pending))}${fig('mr.credit', rm(R.credit.balance))}</div>${tierProgress()}
       <h2>${T('mr.catalogue')}</h2>${offers(R.offers.filter(o => o.points_cost), 'mr.noRewards')}${claims(R.redemptions.filter(r => r.points))}${history('points', 'mr.history')}`],
     'club-privileges': ['privileges', () => `<h2>${T('mr.privileges')}</h2>${offers(R.offers.filter(o => !o.points_cost), 'mr.noPrivileges')}${claims(R.redemptions.filter(r => !r.points))}`],
     'club-refer': ['referrals', () => {

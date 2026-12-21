@@ -135,7 +135,7 @@
     const q = query.trim().toLowerCase();
     return D.members.filter(m => !q || `${m.name} ${m.email} ${m.member_id}`.toLowerCase().includes(q)).map(m => `<tr>
       <td><b>${e(m.name)}</b><div class="mca-mut">${e(m.email)}</div></td><td>${e(m.member_id)}</td>
-      <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this.value)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select></td>
+      <td><select class="form-select mca-sel" aria-label="${T('mca.tier')}" onchange="mca.tier(${m.id}, this.value)">${D.tiers.map(t => `<option value="${t.id}" ${t.id === m.tier_id ? 'selected' : ''}>${e(t.name)}</option>`).join('')}</select><div class="mca-mut">${T('mcr.life', {n: (D.r.balances[m.student_id] || {tier: 0}).tier})}</div></td>
       <td><input type="checkbox" aria-label="${T('mca.founding')}: ${e(m.name)}" ${m.founding ? 'checked' : ''} onchange="mca.founding(${m.id}, this.checked)"></td>
       <td>${m.status === 'active' ? tag(T('mca.active')) : tag(T('mca.suspended'), 'red')}</td><td>${e(m.since)}</td>
       <td><div class="mca-row">${btn(T('mca.lessons'), `mca.lessons(${m.student_id})`)}${btn(T('mcr.balance'), `mcaR.balance(${m.student_id})`)}${btn(T('mca.newQr'), `mca.qr(${m.id})`)}${m.status === 'active' ? btn(T('mca.suspend'), `mca.suspend(${m.id})`) : btn(T('mca.reactivate'), `mca.reactivate(${m.id})`)}</div></td></tr>`).join('');

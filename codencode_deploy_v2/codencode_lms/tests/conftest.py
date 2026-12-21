@@ -73,7 +73,7 @@ def ctx():
 
 @pytest.fixture
 def course(ctx):
-    c = Course(title=f'Course {next(_n)}', total_sessions=14, current_session=7)
+    c = Course(title=f'Course {next(_n)}', total_sessions=14, current_session=7, paid_hours=1)
     db.session.add(c)
     db.session.commit()
     return c

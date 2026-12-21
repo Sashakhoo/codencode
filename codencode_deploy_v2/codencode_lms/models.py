@@ -101,6 +101,7 @@ class Course(db.Model):
     hrdc_scheme    = db.Column(db.String(40))   # e.g. SBL-Khas, SBL, PLT
     hrdc_course_code = db.Column(db.String(40))
     hrdc_cost_per_pax = db.Column(db.String(40))
+    paid_hours   = db.Column(db.Float)         # training hours without breaks; member points are worked out from this
 
     teacher      = db.relationship('User', foreign_keys=[teacher_id])
 
@@ -1360,7 +1361,8 @@ class MembershipAuditLog(db.Model):
 # Member Club phase 2: rewards, referrals, offers (see membership_rewards.py)
 # ─────────────────────────────────────────────
 class RewardRule(db.Model):
-    """What an activity earns. Everything starts off and at zero."""
+    """What an activity earns. Everything starts off and at zero. Enrolment and
+    completion points are per paid course hour; the others are a flat amount."""
     __tablename__ = 'reward_rules'
     code         = db.Column(db.String(20), primary_key=True)   # membership_rewards.RULES
     points       = db.Column(db.Integer, nullable=False, default=0)
@@ -1375,13 +1377,14 @@ class RewardRule(db.Model):
 
 
 class RewardTransaction(db.Model):
-    """Ledger for two separate balances: points, and course credit in sen.
+    """Ledger for three separate balances: points, course credit in sen, and
+    lifetime qualifying points, which only decide the tier.
     Balances are always worked out from approved rows; nothing stores a total.
     Rows are never deleted or re-valued, only decided."""
     __tablename__ = 'reward_transactions'
     id         = db.Column(db.Integer, primary_key=True)
     user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
-    currency   = db.Column(db.String(10), nullable=False)    # points | credit
+    currency   = db.Column(db.String(10), nullable=False)    # points | credit | tier
     amount     = db.Column(db.Integer, nullable=False)       # negative = spent
     status     = db.Column(db.String(10), nullable=False, default='pending')  # pending | approved | rejected | voided
     kind       = db.Column(db.String(20), nullable=False)    # a rule code, redeem, use or adjust

@@ -33,6 +33,7 @@
 .mca-hist{display:grid;gap:8px;margin-top:8px;font-size:12.5px}.mca-hist div{display:flex;justify-content:space-between;gap:14px}.mca-hist b{white-space:nowrap}
 .mca-dialog summary{cursor:pointer;font-weight:500;font-size:13px}
 .mca-use[hidden]{display:none}
+.mca-hrs{width:110px!important}.mca-top{margin-top:12px!important}
 /* intakes, parents, analytics */
 .mca-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin-bottom:16px}
 .mca-tile{padding:18px;display:grid;gap:4px}.mca-tile b{font-size:28px;line-height:1.2;font-weight:600}

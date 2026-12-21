@@ -7292,6 +7292,7 @@ with app.app_context():
                 ('hrdc_scheme',       'VARCHAR(40)'),
                 ('hrdc_course_code',  'VARCHAR(40)'),
                 ('hrdc_cost_per_pax', 'VARCHAR(40)'),
+                ('paid_hours',        'FLOAT'),
             ]:
                 if col not in hrdc_cols:
                     conn.execute(text(f'ALTER TABLE courses ADD COLUMN {col} {ddl}'))
