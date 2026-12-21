@@ -85,6 +85,8 @@ main .wrap{padding-block:24px 48px}
 .notice{padding:14px 16px;border-radius:12px;margin-top:14px;font-size:14px}
 .notice.ok{background:var(--green-dim);color:var(--green3);margin-top:0}
 .notice.err{background:var(--red-dim);color:var(--red)}
+.tick{display:flex;align-items:center;gap:10px;margin:-4px 0 16px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:#f8fcfa;font-size:14px;cursor:pointer}
+.tick input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--green)}
 .hint{font-size:13px;color:var(--text-muted);margin:-8px 0 16px}
 @font-face{font-family:McScript;src:url(/static/fonts/Allura-Regular.ttf)}
 @font-face{font-family:McSerif;src:url(/static/fonts/LibreBaskerville.ttf)}
@@ -162,13 +164,22 @@ const HRDC_BADGES = `<span class="hrdc-badges">
   <img src="/static/img/hrdcorp-claimable.webp" alt="HRD Corp claimable" width="52" height="52"></span>`;
 const LOCATIONS = ['Johor Bahru','Kuala Lumpur','Penang','Ipoh','Online'];
 const RATINGS = [[5,['Excellent','非常好','Cemerlang']],[4,['Good','好','Baik']],[3,['Average','一般','Sederhana']],[2,['Fair','较差','Kurang']],[1,['Poor','差','Lemah']]];
-const options = arr => `<option value="">${tr('select')}</option>` + arr.map(v => `<option>${esc(v)}</option>`).join('');
-const courseOptions = intakes => options([]) + (intakes ? intakeOptions() : '') + COURSES.map(c => `<option value="${esc(c.name)}">${esc(lang === 1 && c.zh || c.name)}</option>`).join('');
+// Shown for a choice in [Chinese, Malay]; the English is what gets saved.
+const CHOICES = {
+  'Johor Bahru':['新山'], 'Kuala Lumpur':['吉隆坡'], 'Penang':['槟城','Pulau Pinang'], 'Ipoh':['怡保'], 'Online':['线上','Dalam talian'],
+  'Yes':['是','Ya'], 'No':['否','Tidak'], 'Not sure':['不确定','Tidak pasti'],
+  'Online (Zoom, live)':['线上（Zoom 直播）','Dalam talian (Zoom, langsung)'], 'At our office':['在我们公司','Di pejabat kami'], 'At Codencode, Johor Bahru':['在 Codencode（新山）','Di Codencode, Johor Bahru'],
+  'Beginner':['初级','Asas'], 'Intermediate':['中级','Pertengahan'], 'Advanced':['高级','Lanjutan'],
+};
+const choice = v => `<option value="${esc(v)}">${esc(lang && (CHOICES[v] || [])[lang - 1] || v)}</option>`;
+const options = arr => `<option value="">${tr('select')}</option>` + arr.map(choice).join('');
+const courseName = c => lang === 1 && c.zh || c.name;
+const courseOptions = intakes => options([]) + (intakes ? intakeOptions() : '') + COURSES.filter(c => !intakes || !c.name.startsWith('Foon Yew')).map(c => `<option value="${esc(c.name)}">${esc(courseName(c))}</option>`).join('');
 // Classes with a start date that are open to the public. Their value is "intake:5".
 let INTAKES = [];
 const intakeOptions = () => INTAKES.length ? `<optgroup label="${tr(['Upcoming classes','即将开课','Kelas akan datang'])}">${INTAKES.map(i => {
   const c = COURSES.find(x => x.name === i.course), day = new Date(i.starts_on + 'T00:00').toLocaleDateString(['en-MY','zh-CN','ms-MY'][lang], {day:'numeric', month:'short', year:'numeric'});
-  return `<option value="intake:${i.id}">${esc([lang === 1 && c && c.zh || i.course, day, i.details].filter(Boolean).join(' · '))}</option>`;
+  return `<option value="intake:${i.id}">${esc([c ? courseName(c) : i.course, day, i.details].filter(Boolean).join(' · '))}</option>`;
 }).join('')}</optgroup>` : '';
 const loadIntakes = async () => {
   try { const r = await fetch('/api/public/intakes'); if (r.ok) INTAKES = await r.json(); } catch (e) { return; }
@@ -202,6 +213,7 @@ const VIEWS = {
       ${field(['Email address','电子邮箱','E-mel'], `<input class="form-input" name="email" type="email" required maxlength="150" autocomplete="email">`)}
       ${field(['Contact number','联系电话','Nombor telefon'], `<input class="form-input" name="whatsapp" type="tel" required maxlength="30" autocomplete="tel" placeholder="+60 12-345 6789">`)}
       ${field(['Select course','选择课程','Pilih kursus'], `<select class="form-select" name="course" required>${courseOptions(true)}</select>`)}
+      <label class="tick"><input type="checkbox" name="foon_yew" value="1"><span>${tr(['I’m from Foon Yew Evening School','我是宽中夜校学员','Saya dari Foon Yew Evening School'])}</span></label>
       ${field(['Preferred location','上课地点','Lokasi pilihan'], `<select class="form-select" name="location" required>${options(LOCATIONS)}</select>`)}
       ${REF ? `<p class="hint">${tr(['You’re signing up through a member’s invitation. They’ll see that someone signed up, but not your name or details.','您正通过会员的邀请报名。对方只会看到有人报名，不会看到您的姓名或资料。','Anda mendaftar melalui jemputan ahli. Mereka hanya nampak bahawa seseorang telah mendaftar, bukan nama atau butiran anda.'])}</p>` : ''}
       ${honeypot}
@@ -222,7 +234,7 @@ const VIEWS = {
       <div id="mycoidRow" hidden>
         ${field(['HRD Corp Employer No. (MyCoID)','HRD Corp 雇主编号 (MyCoID)','No. Majikan HRD Corp (MyCoID)'], `<input class="form-input" name="mycoid" maxlength="40" placeholder="Usually the same as your SSM no.">`)}
       </div>
-      ${field(['Topics','培训主题','Topik'], `<div class="chips">${COURSES.filter(c => c.topic).map(c => c.name).map(t => `<label><input type="checkbox" name="topics" value="${esc(t)}">${esc(t)}</label>`).join('')}</div>`)}
+      ${field(['Topics','培训主题','Topik'], `<div class="chips">${COURSES.filter(c => c.topic).map(c => `<label><input type="checkbox" name="topics" value="${esc(c.name)}">${esc(courseName(c))}</label>`).join('')}</div>`)}
       <div class="row">
         ${field(['Delivery','上课方式','Kaedah'], `<select class="form-select" name="mode">${options(['Online (Zoom, live)', 'At our office', 'At Codencode, Johor Bahru'])}</select>`)}
         ${field(['Location (if physical)','上课地点（实体课）','Lokasi (jika fizikal)'], `<select class="form-select" name="location">${options(LOCATIONS.slice(0, 4))}</select>`)}
@@ -326,7 +338,7 @@ function open(key) {
       d.className = 'person';
       d.innerHTML = `<input class="form-input" name="p_name" maxlength="120" placeholder="${tr(['Full name','姓名','Nama penuh'])}">
         <input class="form-input" name="p_dept" maxlength="80" placeholder="${tr(['Department','部门','Jabatan'])}">
-        <select class="form-select" name="p_level">${['Beginner','Intermediate','Advanced'].map(l => `<option>${l}</option>`).join('')}</select>
+        <select class="form-select" name="p_level">${['Beginner','Intermediate','Advanced'].map(choice).join('')}</select>
         <button type="button" class="rm" aria-label="Remove participant">&times;</button>`;
       d.querySelector('.rm').onclick = () => d.remove();
       $('people').appendChild(d);

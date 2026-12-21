@@ -5,7 +5,7 @@ import membership as mc
 import standards
 from app import app
 from conftest import issue, login, make_user
-from models import db, Enrollment, Membership, MembershipSetting, Registration, User
+from models import db, Course, Enrollment, Membership, MembershipSetting, Registration, User
 
 
 @pytest.mark.parametrize('raw,want', [
@@ -151,3 +151,43 @@ def test_tidy_previews_then_saves_only_what_was_picked(admin, course):
     assert db.session.get(User, b.id).name == 'Goh Changed'
     student = login(make_user())
     assert student.get(url).status_code == 403 == student.post(url, json={}).status_code
+
+
+def test_foon_yew_tick_box(ctx):
+    assert all(c.get('zh') for c in standards.COURSES)
+    assert sign_up(foon_yew='1').course == 'Foon Yew Evening School: Machine Learning'
+    assert sign_up().course == 'Machine Learning'
+    full = standards.COURSES[-1]['name']                     # already says Foon Yew
+    assert full.startswith(standards.FOON_YEW) and sign_up(course=full, foon_yew='1').course == full
+    assert standards.standard_fee('Foon Yew Evening School: Machine Learning')[0] == 1388
+
+
+def test_foon_yew_students_get_no_card_by_default(admin, course, auto):
+    def approve(reg, to=course):
+        return admin.post(f'/api/admin/registrations/{reg.id}/approve',
+                          json={'course_id': to.id, 'send_welcome': False}).json
+
+    def row(uid):
+        return next(c for c in admin.get('/api/admin/membership').json['candidates'] if c['student_id'] == uid)
+
+    db.session.merge(MembershipSetting(key='enabled', value='1'))
+    db.session.commit()
+    r = approve(sign_up(foon_yew='1'))                       # ticked the box
+    assert r['card'] == {'member_id': None, 'issued': False, 'held': 'foon_yew'}
+    assert approve(sign_up())['card']['issued'] is True      # everyone else still gets one
+    assert row(r['student_id'])['reasons'] == ['foon_yew']
+    # Put in the class by an admin, without the tick box, and with no phone number.
+    u = make_user(course=course, phone='')
+    admin.post(f'/api/admin/courses/{course.id}/move-class', json={'student_ids': [u.id], 'new_name': 'Foon Yew Evening School'})
+    assert row(u.id)['reasons'] == ['foon_yew', 'phone']
+    issue = lambda uid, **kw: admin.post('/api/admin/membership/issue', json={'student_ids': [uid], 'tier': 'classic', **kw}).json
+    assert issue(u.id, confirm_flagged=True)['issued'] == []
+    # An admin can still choose to issue one, and another course makes them eligible.
+    assert issue(r['student_id'])['issued'] == []
+    assert len(issue(r['student_id'], confirm_flagged=True)['issued']) == 1
+    other = Course(title='Other')
+    db.session.add(other)
+    db.session.flush()
+    db.session.add(Enrollment(student_id=u.id, course_id=other.id, payment_status='paid'))
+    db.session.commit()
+    assert row(u.id)['verdict'] == 'missing'

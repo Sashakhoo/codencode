@@ -716,6 +716,8 @@ def public_register():
             priority.reserve_public(reg.course, reg)
         except priority.Closed as exc:
             return jsonify({'code': 'intake', 'detail': str(exc)}), 409
+    if data.get('foon_yew') and not reg.course.startswith(standards.FOON_YEW):
+        reg.course = (standards.FOON_YEW + reg.course)[:200]
     _finish_registration(reg, data.get('ref'))
     return jsonify({'ok': True, 'id': reg.id}), 200
 
@@ -1846,6 +1848,7 @@ def api_dashboard(cid):
 def _admin_student_payload(student):
     d = student.to_dict()
     d['enrollments'] = [e.to_dict() for e in student.enrollments]
+    d['dropout'] = student.is_active is False
     workshop_attendances = WorkshopAttendee.query.filter_by(client_id=student.id) \
         .join(WorkshopRun, WorkshopAttendee.run_id == WorkshopRun.id) \
         .order_by(WorkshopRun.start_datetime.desc()) \
@@ -2022,6 +2025,11 @@ def admin_student_detail(uid):
 
     # PUT
     data = request.get_json()
+    if 'dropout' in data:
+        # A dropout keeps every record, but can't log in and isn't emailed.
+        if s.role != 'student':
+            return jsonify({'error': 'Only students can be marked as dropout'}), 403
+        s.is_active = data['dropout'] is not True
     if 'name'          in data: s.name          = data['name'].strip()
     # An old number in another style doesn't block other edits; a new one is checked.
     if 'phone' in data and data['phone'].strip() != (s.phone or ''):
@@ -2478,6 +2486,40 @@ def api_cohorts(cid):
     db.session.add(c)
     db.session.commit()
     return jsonify({'cohort': c.to_dict()}), 201
+
+@app.route('/api/admin/courses/<int:cid>/move-class', methods=['POST'])
+@admin_required
+def admin_move_class(cid):
+    """Put chosen students of a course into one of its classes, a new class, or
+    no class. Only the class changes, and nobody is emailed. It has no button in
+    the admin page: call it as a signed-in admin."""
+    course, data = Course.query.get_or_404(cid), request.get_json()
+    ids, new_name = data.get('student_ids'), str(data.get('new_name') or '').strip()[:100]
+    if not isinstance(ids, list) or not ids or not all(type(i) is int for i in ids):
+        return jsonify({'error': 'Select at least one student'}), 400
+    moving = Enrollment.query.filter(Enrollment.course_id == cid, Enrollment.student_id.in_(ids)).all()
+    if len(moving) != len(set(ids)):
+        return jsonify({'error': 'Some of these students are no longer in this course. Refresh and try again.'}), 409
+    reached = {e.id: _enrollment_week(e, course) for e in moving}
+    if new_name:
+        if any(c.name.strip().lower() == new_name.lower() for c in course.cohorts):
+            return jsonify({'error': 'This course already has a class with that name'}), 409
+        # Lessons open by the class's session, so start where the furthest
+        # student is: nobody loses a lesson they could already open.
+        cohort = Cohort(course_id=cid, name=new_name,
+                        current_session=max(1, min(max(reached.values()), course.total_sessions or 1)))
+        db.session.add(cohort)
+    elif data.get('cohort_id'):
+        cohort = Cohort.query.filter_by(id=data['cohort_id'], course_id=cid).first_or_404()
+    else:
+        cohort = None
+    for e in moving:
+        e.cohort = cohort
+    db.session.flush()
+    behind = sum(1 for e in moving if _enrollment_week(e, course) < reached[e.id])
+    db.session.commit()
+    return jsonify({'moved': len(moving), 'session': cohort and cohort.current_session, 'behind': behind})
+
 
 @app.route('/api/admin/cohorts/<int:cohort_id>/session', methods=['PUT'])
 @admin_required
@@ -2978,7 +3020,7 @@ def _send_reminders_for_day(days_before: int):
     for course in courses:
         for enrollment in course.enrollments:
             student = enrollment.student
-            if not student:
+            if not student or student.is_active is False:
                 continue
 
             timing = enrollment.class_timing or ''
@@ -3813,7 +3855,8 @@ def api_announcements():
     db.session.add(ann)
     db.session.commit()
     if course_id:
-        students = [e.student for e in Enrollment.query.filter_by(course_id=course_id).all() if e.student]
+        students = [e.student for e in Enrollment.query.filter_by(course_id=course_id).all()
+                    if e.student and e.student.is_active is not False]
     else:
         students = User.query.filter_by(role='student', is_active=True).all()
     for s in students:

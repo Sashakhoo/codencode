@@ -8,19 +8,30 @@ invoices, so a course or price is changed here and nowhere else.
 import re
 
 # name:  shown on the forms and saved with the sign-up
-# zh:    shown instead of name when the portal is in Chinese (optional)
+# zh:    shown instead of name when the portal is in Chinese 
 # topic: also offered as a corporate training topic
 COURSES = (
-    {'name': 'AI for Workplace Productivity', 'topic': True},
-    {'name': 'AI for Marketing', 'topic': True},
-    {'name': 'AI for Video Creation', 'topic': True},
-    {'name': 'AI Agents & Vibe Coding', 'topic': True},
-    {'name': 'Python Fundamentals', 'topic': True},
-    {'name': 'Cybersecurity', 'topic': True},
-    {'name': 'Machine Learning', 'topic': True},
-    {'name': 'Python + Machine Learning Bundle', 'topic': False},
-    {'name': 'Foon Yew Evening School: AI for Workplace Productivity', 'zh': '宽中夜校：AI 职场', 'topic': False},
+    {'name': 'AI for Workplace Productivity', 'zh': 'AI 职场效率提升', 'topic': True},
+    {'name': 'AI for Marketing', 'zh': 'AI 营销', 'topic': True},
+    {'name': 'AI for Video Creation', 'zh': 'AI 视频创作', 'topic': True},
+    {'name': 'AI Agents & Vibe Coding', 'zh': 'AI 智能体与 Vibe Coding', 'topic': True},
+    {'name': 'Python Fundamentals', 'zh': 'Python 基础', 'topic': True},
+    {'name': 'Cybersecurity', 'zh': '网络安全', 'topic': True},
+    {'name': 'Machine Learning', 'zh': '机器学习', 'topic': True},
+    {'name': 'Python + Machine Learning Bundle', 'zh': 'Python + 机器学习配套', 'topic': False},
+    {'name': 'Foon Yew Evening School: AI for Workplace Productivity', 'zh': '宽中夜校：AI 职场效率提升', 'topic': False},
 )
+
+
+# Sign-ups who tick "I'm from Foon Yew Evening School" get this before the
+# course, so it shows on the registration, the email and the Finance invoice.
+# The form has the tick box instead of the Foon Yew course above.
+FOON_YEW = 'Foon Yew Evening School: '
+
+
+def is_foon_yew(name):
+    """For a course or class name."""
+    return (name or '').strip().lower().startswith('foon yew')
 
 
 def standard_fee(title, class_format=''):

@@ -26,8 +26,8 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from models import (db, to_myt, User, Course, Enrollment, Attendance, Certificate,
                     Membership, MembershipCard, MembershipTier, MembershipSetting,
-                    MembershipAuditLog, LessonReconciliation)
-from standards import normalize_phone
+                    MembershipAuditLog, LessonReconciliation, Registration)
+from standards import is_foon_yew, normalize_phone
 
 # enabled:            show Member Club to students and on the public portal
 # require_paid:       only students with a paid enrolment can be proposed
@@ -113,16 +113,28 @@ def _norm(value):
     return re.sub(r'\s+', ' ', (value or '').strip().lower())
 
 
+def _foon_yew_students(by_student):
+    """Students who only study through Foon Yew Evening School, by their class or
+    the sign-up form's tick box. Anyone also taking another course is left out."""
+    signups = defaultdict(int)
+    for user_id, course in db.session.query(Registration.user_id, Registration.course).filter(Registration.user_id.isnot(None)):
+        signups[user_id] += is_foon_yew(course)
+    return {u.id for u, enrs in by_student.items()
+            if len(enrs) <= max(signups[u.id], sum(1 for e in enrs if e.cohort and is_foon_yew(e.cohort.name)))}
+
+
 def build_candidates():
     """Every enrolled student with a verdict:
     member | ready | missing | duplicate | review | not_paid."""
     require_paid = get_settings()['require_paid']
-    enrollments = (Enrollment.query.options(joinedload(Enrollment.course), joinedload(Enrollment.student)).all())
+    enrollments = (Enrollment.query.options(joinedload(Enrollment.course), joinedload(Enrollment.student),
+                                            joinedload(Enrollment.cohort)).all())
     by_student = defaultdict(list)
     for e in enrollments:
         if e.student and e.student.role == 'student' and e.payment_status != 'cancelled':
             by_student[e.student].append(e)
     members = {m.user_id: m for m in Membership.query.all()}
+    foon_yew = _foon_yew_students(by_student)
 
     names, ics, phones = defaultdict(set), defaultdict(set), defaultdict(set)
     for u in by_student:
@@ -146,6 +158,9 @@ def build_candidates():
             verdict, reasons = 'review', ['inactive']
         elif require_paid and not any(e.payment_status == 'paid' for e in enrs):
             verdict = 'not_paid'
+        elif u.id in foon_yew:
+            # No card by default. An admin can still choose to issue one.
+            verdict, reasons = 'review', ['foon_yew', *missing]
         elif missing:
             verdict, reasons = 'missing', missing
         elif len(names[_norm(u.name)]) > 1 or (ic and len(ics[ic]) > 1):
@@ -188,9 +203,10 @@ def issue_memberships(student_ids, tier, founding=False, confirm_flagged=False):
         if c['student_id'] not in student_ids:
             continue
         allowed = c['verdict'] == 'ready' or (
-            confirm_flagged and c['verdict'] in ('duplicate', 'review') and c['reasons'] != ['inactive'])
+            confirm_flagged and c['verdict'] in ('duplicate', 'review') and c['reasons'] in ([], ['shared_phone'], ['foon_yew']))
         if not allowed:
-            skipped.append({'student_id': c['student_id'], 'name': c['name'], 'verdict': c['verdict']})
+            skipped.append({'student_id': c['student_id'], 'name': c['name'],
+                            'verdict': 'foon_yew' if 'foon_yew' in c['reasons'] else c['verdict']})
             continue
         number += 1
         m = Membership(user_id=c['student_id'], member_number=number, status='active',

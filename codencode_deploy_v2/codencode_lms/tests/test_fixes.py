@@ -99,3 +99,20 @@ def test_a_course_with_content_is_kept(admin):
 def test_names_cannot_carry_html():
     assert '<' not in standards.tidy_name('Ali <img src=x onerror=alert(1)>')
     assert standards.tidy_name('ali  tan') == 'Ali Tan'
+
+
+def test_dropout_keeps_records_and_blocks_login(admin, course, monkeypatch):
+    u, teacher = make_user(course=course), make_user(role='teacher')
+    client, sent = login(u), []
+    assert client.get('/api/auth/me').status_code == 200
+    row = lambda: next(s for s in admin.get('/api/admin/students').json if s['id'] == u.id)
+    assert row()['dropout'] is False
+    assert admin.put(f'/api/admin/students/{u.id}', json={'dropout': True}).status_code == 200
+    assert row()['dropout'] is True and len(row()['enrollments']) == 1
+    assert client.get('/api/auth/me').status_code != 200             # already signed in, now locked out
+    monkeypatch.setattr('app.email_announcement', lambda *a: sent.append(a))
+    admin.post('/api/announcements', json={'title': 'T', 'content': 'C', 'course_id': course.id})
+    assert sent == []
+    assert admin.put(f'/api/admin/students/{teacher.id}', json={'dropout': True}).status_code == 403
+    assert admin.put(f'/api/admin/students/{u.id}', json={'dropout': False}).status_code == 200
+    assert client.get('/api/auth/me').status_code == 200

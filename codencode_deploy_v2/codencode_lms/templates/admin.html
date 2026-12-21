@@ -4507,6 +4507,8 @@ const I18N = { en: {
     "aj.toCreateOne": "to create one.",
     "aj.noWorkshopsClick": "No workshops yet. Click \"Add Workshop\" to create your first one.",
     "btn.editInfo": "Edit Info",
+    "do.tag": "Dropout", "do.mark": "Mark as dropout", "do.undo": "Undo dropout",
+    "do.ask": "Mark {v} as dropout? They can no longer log in or get emails. Their records are kept.",
     "btn.assignCourse": "Assign Course",
     "btn.assignWorkshop": "Assign Workshop",
     "btn.addCohort": "Add Cohort",
@@ -4943,6 +4945,8 @@ const I18N = { en: {
     "aj.toCreateOne": "以创建一门。",
     "aj.noWorkshopsClick": "暂无工作坊。点击「添加工作坊」以创建第一个。",
     "btn.editInfo": "编辑信息",
+    "do.tag": "已退学", "do.mark": "标记为退学", "do.undo": "取消退学",
+    "do.ask": "将 {v} 标记为退学？该学员将无法登录，也不会收到邮件，记录会保留。",
     "btn.assignCourse": "分配课程",
     "btn.assignWorkshop": "分配工作坊",
     "btn.addCohort": "添加班级",
@@ -5379,6 +5383,8 @@ const I18N = { en: {
     "aj.toCreateOne": "untuk mencipta satu.",
     "aj.noWorkshopsClick": "Tiada bengkel lagi. Klik \"Tambah Bengkel\" untuk cipta yang pertama.",
     "btn.editInfo": "Sunting Maklumat",
+    "do.tag": "Berhenti", "do.mark": "Tandakan berhenti", "do.undo": "Batal berhenti",
+    "do.ask": "Tandakan {v} sebagai berhenti? Mereka tidak lagi boleh log masuk atau menerima e-mel. Rekod dikekalkan.",
     "btn.assignCourse": "Tugaskan Kursus",
     "btn.assignWorkshop": "Tugaskan Bengkel",
     "btn.addCohort": "Tambah Kohort",
@@ -6258,6 +6264,7 @@ const CARD_HELD = {
   missing: 'A valid phone number is needed. Add it to the student, then use Membership > Issue cards.',
   duplicate: 'Another student has the same name or IC number. Check them in Membership > Issue cards.',
   review: 'The phone number is shared with another student. Confirm it in Membership > Issue cards.',
+  foon_yew: 'Foon Yew Evening School students don\'t get one by default. You can still issue it in Membership > Issue cards.',
   not_paid: 'Only paid students are eligible. Issue it in Membership > Issue cards once payment is in.',
   error: 'Issue it in Membership > Issue cards.',
 };
@@ -6465,6 +6472,8 @@ function getFilteredStudents() {
   });
 }
 
+const dropoutTag = s => s.dropout ? ` <span style="display:inline-block;background:var(--red-dim);color:var(--red);font-size:11px;font-weight:600;padding:1px 8px;border-radius:20px;vertical-align:middle">${T('do.tag')}</span>` : '';
+
 function renderStudentList() {
   if (!document.querySelector(".student-item.selected")) window.__openStudent = null;
   const listBody = document.getElementById('student-list-body');
@@ -6487,7 +6496,7 @@ function renderStudentList() {
         <div class="student-item" id="si-${s.id}" onclick="selectStudent(${s.id})">
           <div class="student-avatar">${s.initials}</div>
           <div>
-            <div class="student-name">${s.name}</div>
+            <div class="student-name">${s.name}${dropoutTag(s)}</div>
             <div class="student-email">${s.email}</div>
             <div class="student-meta-line">${primaryCourse}</div>
           </div>
@@ -6550,9 +6559,10 @@ function renderStudentDetail(s) {
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
         <div class="student-avatar" style="width:48px;height:48px;font-size:16px">${s.initials}</div>
         <div style="flex:1">
-          <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">${s.name}</div>
+          <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">${s.name}${dropoutTag(s)}</div>
           <div style="font-size:12px;color:var(--text-muted)">${s.email}</div>
         </div>
+        <button class="btn btn-secondary btn-sm" onclick="setDropout(${s.id},${!s.dropout})"><i class="fas fa-${s.dropout ? 'user-check' : 'user-slash'}"></i> ${T(s.dropout ? 'do.undo' : 'do.mark')}</button>
         <button class="btn btn-secondary btn-sm" onclick="openEditStudent(${s.id})"><i class="fas fa-edit"></i> <span data-i18n="btn.editInfo">${T('btn.editInfo')}</span></button>
         <button class="btn btn-danger btn-sm" onclick="deleteStudent(${s.id},'${s.name}')" title="Delete student">
           <i class="fas fa-trash"></i>
@@ -7016,6 +7026,16 @@ async function deleteWorkshopRegistration(runId, attendeeId, uid) {
     await loadStudents();
     selectStudent(uid);
   } catch(e) { toast(e.message, true); }
+}
+
+async function setDropout(uid, dropout) {
+  if (dropout && !confirm(T('do.ask', {v: S.students.find(s => s.id === uid).name}))) return;
+  try {
+    await PUT(`/api/admin/students/${uid}`, {dropout});
+    await loadStudents();
+    renderStudentList();
+    selectStudent(uid);
+  } catch(e) { toast(escHtml(e.message), true); }
 }
 
 async function deleteStudent(uid, name) {
@@ -9157,7 +9177,7 @@ async function triggerWelcomeReminders() {
   }
 }
 </script>
-<script src="/static/js/membership-admin.js?v=6"></script>
+<script src="/static/js/membership-admin.js?v=7"></script>
 <script src="/static/js/membership-rewards-admin.js?v=2"></script>
 <script src="/static/js/portfolio-review.js?v=1"></script>
 <script src="/static/js/membership-more-admin.js?v=1"></script>

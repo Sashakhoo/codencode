@@ -42,6 +42,7 @@
     'mca.v.ready': ['Ready', '可发卡', 'Sedia'],
     'mca.v.member': ['Already a member', '已是会员', 'Sudah menjadi ahli'],
     'mca.v.duplicate': ['Possible duplicate: same name or IC', '可能重复：姓名或证件号相同', 'Mungkin pendua: nama atau IC sama'],
+    'mca.v.foon_yew': ['Foon Yew student, no card by default', '宽中夜校学员，默认不发卡', 'Pelajar Foon Yew, tiada kad secara lalai'],
     'mca.v.shared_phone': ['Shares a phone number, maybe a sibling', '与他人共用电话号码，可能为兄弟姐妹', 'Berkongsi nombor telefon, mungkin adik-beradik'],
     'mca.v.inactive': ['Student account is inactive', '学员账号已停用', 'Akaun pelajar tidak aktif'],
     'mca.v.missing': ['Missing: {f}', '缺少：{f}', 'Tiada: {f}'],
@@ -162,7 +163,7 @@
         ${table(['', T('mca.student'), T('mca.courses'), T('mca.check'), T('mca.id')], rows.map(c => `<tr>
           <td>${c.verdict === 'ready' ? `<input type="checkbox" aria-label="${e(c.name)}" ${picked.has(c.student_id) ? 'checked' : ''} onchange="mca.pick(${c.student_id}, this.checked)">` : ''}</td>
           <td><b>${e(c.name)}</b><div class="mca-mut">${e(c.email)}</div></td><td>${c.courses.map(e).join('<br>')}</td><td>${verdict(c)}</td>
-          <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || c.reasons[0] === 'shared_phone') ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
+          <td>${c.member_id ? e(c.member_id) : picked.has(c.student_id) ? `<span class="mca-mut">${T('mca.proposed', {id: 'CCA' + String(next++).padStart(4, '0')})}</span>` : (c.verdict === 'duplicate' || (c.verdict === 'review' && c.reasons.length === 1 && c.reasons[0] !== 'inactive')) ? btn(T('mca.issueAnyway'), `mca.anyway(${c.student_id})`) : ''}</td></tr>`).join(''), T('mca.noCandidates'))}`;
     },
     settings: () => `<div class="card mca-pad">${['enabled', 'rewards_open', 'referrals_open', 'privileges_open', 'portfolio_open', 'priority_open', 'parent_access', 'auto_issue', 'require_paid', 'missed_uses_lesson'].map(k => `<label class="mca-set"><input type="checkbox" ${D.settings[k] ? 'checked' : ''} onchange="mca.set('${k}', this)"><span><b>${T('mca.s.' + k)}</b><span class="mca-mut">${T('mca.s.' + k + 'Text')}</span></span></label>`).join('')}</div>${mcaR.rules()}`,
     log: () => table([T('mca.when'), T('mca.who'), T('mca.what'), T('mca.id'), T('mca.detail')], D.audit.map(a => `<tr><td class="mca-mut">${e(a.created_at)}</td><td>${e(a.actor)}</td><td>${T('mca.a.' + a.action)}</td><td>${e(a.member_id)}</td><td class="mca-mut">${e(a.detail)}</td></tr>`).join(''), T('mca.noLog')),
