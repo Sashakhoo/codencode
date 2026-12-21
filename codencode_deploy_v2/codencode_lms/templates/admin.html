@@ -4234,6 +4234,31 @@
           <option value="" data-i18n="am.optNoTeacher">— No teacher assigned —</option>
         </select>
       </div>
+      <div class="form-group" style="grid-column:1/-1;border-top:1px solid var(--border2);padding-top:14px;margin-top:4px">
+        <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="c-hrdc-claimable" style="width:16px;height:16px" />
+          <span data-i18n="lbl.hrdcClaimable">HRD Corp Claimable</span>
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="lbl.hrdcScheme">HRDC Scheme</label>
+        <select class="form-input" id="c-hrdc-scheme">
+          <option value="">— Select —</option>
+          <option value="SBL-Khas">SBL-Khas</option>
+          <option value="SBL">SBL</option>
+          <option value="PLT">PLT (Penjana Latihan)</option>
+          <option value="RPEL">RPEL</option>
+          <option value="Apprenticeship">Apprenticeship</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="lbl.hrdcCode">HRDC Course Code</label>
+        <input class="form-input" id="c-hrdc-code" placeholder="e.g. CL/12345" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="lbl.hrdcCost">Cost Per Pax (RM)</label>
+        <input class="form-input" id="c-hrdc-cost" placeholder="e.g. 1,500" />
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('modal-course')"><span data-i18n="btn.cancel">Cancel</span></button>
@@ -4579,6 +4604,10 @@ const I18N = { en: {
     "lbl.language": "Language",
     "lbl.seatCap": "Seat Cap (optional)",
     "lbl.assignedTeacher": "Assigned Teacher (optional)",
+    "lbl.hrdcClaimable": "HRD Corp Claimable",
+    "lbl.hrdcScheme": "HRDC Scheme",
+    "lbl.hrdcCode": "HRDC Course Code",
+    "lbl.hrdcCost": "Cost Per Pax (RM)",
     "lbl.contentReq": "Content *",
     "lbl.courseAllBlank": "Course (leave blank for all courses)",
     "lbl.student": "Student",
@@ -5011,6 +5040,10 @@ const I18N = { en: {
     "lbl.language": "语言",
     "lbl.seatCap": "座位上限（可选）",
     "lbl.assignedTeacher": "指派教师（可选）",
+    "lbl.hrdcClaimable": "HRD Corp 可申报",
+    "lbl.hrdcScheme": "HRDC 计划",
+    "lbl.hrdcCode": "HRDC 课程代码",
+    "lbl.hrdcCost": "每人费用 (RM)",
     "lbl.contentReq": "内容 *",
     "lbl.courseAllBlank": "课程（留空表示所有课程）",
     "lbl.student": "学生",
@@ -5443,6 +5476,10 @@ const I18N = { en: {
     "lbl.language": "Bahasa",
     "lbl.seatCap": "Had Tempat (pilihan)",
     "lbl.assignedTeacher": "Pengajar Ditugaskan (pilihan)",
+    "lbl.hrdcClaimable": "Boleh Tuntut HRD Corp",
+    "lbl.hrdcScheme": "Skim HRDC",
+    "lbl.hrdcCode": "Kod Kursus HRDC",
+    "lbl.hrdcCost": "Kos Seorang (RM)",
     "lbl.contentReq": "Kandungan *",
     "lbl.courseAllBlank": "Kursus (biar kosong untuk semua kursus)",
     "lbl.student": "Pelajar",
@@ -7029,6 +7066,12 @@ function renderCourses() {
         ${c.language && c.language !== 'en' ? `&nbsp;·&nbsp;<span style="text-transform:uppercase;font-weight:700;color:var(--cyan)">` + c.language + `</span>` : ''}
       </div>
       ${c.teacher_name ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px"><i class="fas fa-chalkboard-teacher" style="color:var(--purple);margin-right:4px"></i>${c.teacher_name}${c.teacher_title ? ' · ' + c.teacher_title : ''}</div>` : ''}
+      ${c.hrdc_claimable ? `<div style="font-size:11px;margin-bottom:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="background:#e6f9f1;color:#0d9f6e;padding:2px 8px;border-radius:4px;font-weight:600;font-size:10px;letter-spacing:.3px">HRD CORP CLAIMABLE</span>
+        ${c.hrdc_scheme ? `<span style="color:var(--text-muted)">· ${c.hrdc_scheme}</span>` : ''}
+        ${c.hrdc_course_code ? `<span style="color:var(--text-muted)">· ${c.hrdc_course_code}</span>` : ''}
+        ${c.hrdc_cost_per_pax ? `<span style="color:var(--text-muted)">· RM ${c.hrdc_cost_per_pax}/pax</span>` : ''}
+      </div>` : ''}
       <!-- Cohorts -->
       <div style="margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -7977,6 +8020,10 @@ function openAddCourse() {
   if (langEl) langEl.value = 'en';
   const capEl = document.getElementById('c-seat-cap');
   if (capEl) capEl.value = '';
+  document.getElementById('c-hrdc-claimable').checked = false;
+  document.getElementById('c-hrdc-scheme').value = '';
+  document.getElementById('c-hrdc-code').value = '';
+  document.getElementById('c-hrdc-cost').value = '';
   _populateCourseTeacherDropdown(null);
   openModal('modal-course');
 }
@@ -7995,6 +8042,10 @@ function openEditCourse(cid) {
   if (langEl) langEl.value = c.language || 'en';
   const capEl = document.getElementById('c-seat-cap');
   if (capEl) capEl.value = c.seat_cap || '';
+  document.getElementById('c-hrdc-claimable').checked = c.hrdc_claimable || false;
+  document.getElementById('c-hrdc-scheme').value = c.hrdc_scheme || '';
+  document.getElementById('c-hrdc-code').value = c.hrdc_course_code || '';
+  document.getElementById('c-hrdc-cost').value = c.hrdc_cost_per_pax || '';
   _populateCourseTeacherDropdown(c.teacher_id || null);
   openModal('modal-course');
 }
@@ -8013,6 +8064,10 @@ async function saveCourse() {
     language:    langEl ? (langEl.value || 'en') : 'en',
     seat_cap:    capEl && capEl.value ? parseInt(capEl.value) : null,
     teacher_id:  teacherEl && teacherEl.value ? parseInt(teacherEl.value) : null,
+    hrdc_claimable: document.getElementById('c-hrdc-claimable').checked,
+    hrdc_scheme: document.getElementById('c-hrdc-scheme').value || '',
+    hrdc_course_code: document.getElementById('c-hrdc-code').value.trim() || '',
+    hrdc_cost_per_pax: document.getElementById('c-hrdc-cost').value.trim() || '',
   };
   if (!data.title) { toast(T('at.courseTitleReq'), true); return; }
   const btn = document.getElementById('course-save-btn');
