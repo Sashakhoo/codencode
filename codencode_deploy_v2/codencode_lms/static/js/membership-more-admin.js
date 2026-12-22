@@ -27,7 +27,7 @@
     'mcm.draft': ['Draft', '草稿', 'Draf'],
     'mcm.live': ['Published', '已发布', 'Diterbitkan'],
     'mcm.over': ['Started', '已开课', 'Telah bermula'],
-    'mcm.pHelp': ['A private link lets a parent see one child’s lessons, grades, certificates and approved projects. They can’t change anything. Anyone who has the link can open it, so send it only to the parent.', '家长可通过私人链接查看一名孩子的课程、成绩、证书及已批准作品，但不能更改任何内容。任何持有链接的人都能打开，请仅发送给家长本人。', 'Pautan peribadi membolehkan ibu bapa melihat pelajaran, gred, sijil dan projek diluluskan seorang anak. Mereka tidak boleh mengubah apa-apa. Sesiapa yang memiliki pautan boleh membukanya, jadi hantar kepada ibu bapa sahaja.'],
+    'mcm.pHelp': ['A private link lets a parent see one child’s email, phone, payments, lessons, grades, points, rewards, certificates and approved projects. They can’t change anything. Anyone who has the link can open it, so send it only to the parent.', '家长可通过私人链接查看一名孩子的电邮、电话、付款、课程、成绩、积分、奖励、证书及已批准作品，但不能更改任何内容。任何持有链接的人都能打开，请仅发送给家长本人。', 'Pautan peribadi membolehkan ibu bapa melihat e-mel, telefon, bayaran, pelajaran, gred, mata, ganjaran, sijil dan projek diluluskan seorang anak. Mereka tidak boleh mengubah apa-apa. Sesiapa yang memiliki pautan boleh membukanya, jadi hantar kepada ibu bapa sahaja.'],
     'mcm.pAdd': ['Create link', '创建链接', 'Cipta pautan'],
     'mcm.pNone': ['No parent links yet.', '暂无家长链接。', 'Belum ada pautan ibu bapa.'],
     'mcm.student': ['Student', '学员', 'Pelajar'],

@@ -214,7 +214,7 @@ def email_parent_link(parent_name: str, email: str, student_name: str, url: str)
     parent, student = html_escape(parent_name), html_escape(student_name)
     body = f"""
     <p>Hi <strong>{parent}</strong>,</p>
-    <p>You can now follow <strong>{student}</strong>'s learning at codencode.my: lessons, grades, certificates and projects.
+    <p>You can now follow <strong>{student}</strong>'s learning at codencode.my: lessons, grades, payments, points, certificates and projects.
     There is no password. Keep this email, and don't share the link, because anyone who has it can open the page.</p>
     <p>您好，您现在可以查看 <strong>{student}</strong> 的学习情况，包括课程、成绩、证书和作品。无需密码。请保留此邮件，
     并且不要转发链接，因为任何持有链接的人都能打开页面。</p>
@@ -980,6 +980,23 @@ def api_admin_approve_registration(rid):
     if user and Enrollment.query.filter_by(student_id=user.id, course_id=course.id).first():
         return jsonify({'error': f'{user.name} is already enrolled in {course.title}.'}), 409
 
+    try:
+        amount = round(float(data.get('amount')), 2)
+        amount = amount if 0 <= amount < 1e6 else None
+    except (TypeError, ValueError):
+        amount = None
+    # A member's discount, voucher or credit. Marked as used only if the enrolment is saved.
+    price, use = None, data.get('benefits')
+    if isinstance(use, dict):
+        try:
+            price = membership_rewards.use_on_course(
+                user.id if user else None, None if amount is None else round(amount * 100), use, course.title)
+        except ValueError as exc:
+            db.session.rollback()
+            return jsonify({'error': str(exc)}), 409
+        if price:
+            amount = price['total_sen'] / 100
+
     plain_pw = None
     if not user:
         plain_pw = _DEFAULT_STUDENT_PASSWORD
@@ -999,6 +1016,9 @@ def api_admin_approve_registration(rid):
         class_timing=str(data.get('class_timing', '') or '').strip()[:300],
         class_format=str(data.get('class_format', '') or '')[:20],
         cohort_id=cohort_id, teacher_id=teacher_id,
+        payment_amount=amount,
+        payment_discount_amount=price['off_sen'] / 100 if price else None,
+        payment_discount_reason=price['note'] if price else None,
     )
     db.session.add(enr)
     reg.status = 'enrolled'
@@ -1020,29 +1040,24 @@ def api_admin_approve_registration(rid):
     # the exact LMS course title: when the invoice is later marked Paid,
     # Finance's paid -> enrol sync matches courses by that title.
     invoice = None
-    amount = data.get('amount')
-    if _FINANCE_URL and amount not in (None, ''):
-        try:
-            amount = round(float(amount), 2)
-        except (TypeError, ValueError):
-            amount = None
-        if amount is not None and amount >= 0:
-            if not reg.finance_invoice_number:
-                _raise_finance_invoice(reg)
-            ok, out = _finance_call(f'/registration/{_finance_ref(reg)}/amount',
-                                    {'amount': amount, 'course_title': course.title})
-            if ok:
-                reg.finance_invoice_number = out.get('invoice_number') or reg.finance_invoice_number
-                reg.finance_note = ''
-                invoice = {'ok': True, 'number': reg.finance_invoice_number, 'amount': out.get('amount')}
-            else:
-                reg.finance_note = str(out)[:300]
-                invoice = {'ok': False, 'message': str(out), 'number': reg.finance_invoice_number}
-            db.session.commit()
+    if _FINANCE_URL and amount is not None:
+        if not reg.finance_invoice_number:
+            _raise_finance_invoice(reg)
+        ok, out = _finance_call(f'/registration/{_finance_ref(reg)}/amount',
+                                {'amount': amount, 'course_title': course.title})
+        if ok:
+            reg.finance_invoice_number = out.get('invoice_number') or reg.finance_invoice_number
+            reg.finance_note = ''
+            invoice = {'ok': True, 'number': reg.finance_invoice_number, 'amount': out.get('amount')}
+        else:
+            reg.finance_note = str(out)[:300]
+            invoice = {'ok': False, 'message': str(out), 'number': reg.finance_invoice_number}
+        db.session.commit()
 
     return jsonify({
         'registration': reg.to_dict(),
         'invoice': invoice,
+        'price': {'total': amount, 'off': price['off_sen'] / 100, 'note': price['note']} if price else None,
         'card': card,
         'parent_link': parent_link,
         'student_id': user.id,
@@ -5120,6 +5135,9 @@ def seed_predefined_workshops():
         print(f'Predefined workshops updated to 4 hours: {", ".join(updated)}')
 
 
+_BOOKED = 'Booked with member points. Reject the claim in Membership > Requests first, so the points go back.'
+
+
 @app.route('/api/admin/workshops', methods=['GET', 'POST'])
 @admin_required
 def admin_workshops():
@@ -5143,6 +5161,8 @@ def admin_workshops():
 def admin_workshop_detail(wid):
     w = Workshop.query.get_or_404(wid)
     if request.method == 'DELETE':
+        if membership_rewards.booked([r.id for r in w.runs]):
+            return jsonify({'error': _BOOKED}), 409
         db.session.delete(w)
         db.session.commit()
         return jsonify({'ok': True})
@@ -5190,6 +5210,9 @@ def admin_create_workshop_run(wid):
         google_review_url=data.get('google_review_url', '').strip(),
         feedback_token=uuid.uuid4().hex[:20],
     )
+    error = membership_rewards.set_seats(run, data)
+    if error:
+        return jsonify({'error': error}), 400
     db.session.add(run)
     db.session.commit()
     return jsonify({'run': run.to_dict()}), 201
@@ -5200,6 +5223,8 @@ def admin_create_workshop_run(wid):
 def admin_workshop_run_detail(rid):
     run = WorkshopRun.query.get_or_404(rid)
     if request.method == 'DELETE':
+        if membership_rewards.booked([run.id]):
+            return jsonify({'error': _BOOKED}), 409
         db.session.delete(run)
         db.session.commit()
         return jsonify({'ok': True})
@@ -5210,6 +5235,9 @@ def admin_workshop_run_detail(rid):
         return jsonify(d)
     # PUT
     data = request.get_json()
+    error = membership_rewards.set_seats(run, data)
+    if error:
+        return jsonify({'error': error}), 400
     if data.get('start_datetime'):
         run.start_datetime = datetime.strptime(data['start_datetime'], '%Y-%m-%dT%H:%M')
     if 'end_datetime' in data:
@@ -5256,6 +5284,8 @@ def admin_add_workshop_attendee(rid):
 def admin_workshop_attendee_detail(rid, aid):
     att = WorkshopAttendee.query.filter_by(id=aid, run_id=rid).first_or_404()
     if request.method == 'DELETE':
+        if att.payment_method == membership_rewards.BY_POINTS and not att.attended:
+            return jsonify({'error': _BOOKED}), 409
         db.session.delete(att)
         db.session.commit()
         return jsonify({'ok': True})
@@ -7466,6 +7496,8 @@ with app.app_context():
                     ('teacher_id',        'INTEGER'),
                     ('google_review_url', 'VARCHAR(500)'),
                     ('feedback_token',    'VARCHAR(32)'),
+                    ('redeem_offer_id',   'INTEGER'),
+                    ('redeem_seats',      'INTEGER'),
                     ('created_at',        timestamp_ddl),
                 ]:
                     if col not in run_cols:
@@ -7501,6 +7533,23 @@ with app.app_context():
                         conn.commit()
     except Exception:
         app.logger.exception('Workshop schema migration failed')
+
+    # Member rewards: course vouchers, session seats and translations
+    try:
+        for table, cols in (
+                ('member_offers', (('voucher_sen', 'INTEGER DEFAULT 0'), ('needs_session', bool_default_ddl),
+                                   ('translations', 'TEXT'))),
+                ('reward_redemptions', (('voucher_sen', 'INTEGER DEFAULT 0'), ('run_id', 'INTEGER')))):
+            have = {c['name'] for c in sa_inspect(db.engine).get_columns(table)}
+            for col, ddl in cols:
+                if col not in have:
+                    with db.engine.connect() as conn:
+                        conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {col} {ddl}'))
+                        conn.commit()
+        membership_rewards.seed_rewards()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Member rewards migration failed')
 
     try:
         repair_workshop_attendee_logins()

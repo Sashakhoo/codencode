@@ -34,6 +34,10 @@
     'mr.st.sold_out': ['Fully claimed', '已兑完', 'Habis dituntut'],
     'mr.st.limit': ['Already claimed', '已兑换', 'Sudah dituntut'],
     'mr.st.points': ['{n} more points needed', '还需 {n} 积分', 'Perlu {n} mata lagi'],
+    'mr.st.no_seats': ['No session is open right now', '目前没有开放的场次', 'Tiada sesi dibuka buat masa ini'],
+    'mr.session': ['Choose a session', '选择场次', 'Pilih sesi'],
+    'mr.seatsLeft': ['{n} left', '剩余 {n} 位', 'baki {n}'],
+    'mr.discount': ['As a {t} member, you get {n}% off eligible course fees. You can add one voucher to the same course.', '{t} 会员报读合资格课程可享 {n}% 折扣，并可在同一课程使用一张优惠券。', 'Sebagai ahli {t}, anda mendapat diskaun {n}% untuk yuran kursus yang layak. Anda boleh menambah satu baucar pada kursus yang sama.'],
     'mr.st.info': ['Included with your membership', '会员专享', 'Termasuk dalam keahlian anda'],
     'mr.qClaim': ['Claim {t}?', '兑换{t}？', 'Tuntut {t}?'],
     'mr.qClaimCost': ['This uses {n} points. You’ll have {left} left. If your claim isn’t approved, the points come back.', '将使用 {n} 积分，剩余 {left} 积分。若申请未获批准，积分将退回。', 'Ini menggunakan {n} mata. Baki anda {left}. Jika tuntutan tidak diluluskan, mata dikembalikan.'],
@@ -83,7 +87,7 @@
     'mr.refNone': ['No one has signed up with your link yet.', '还没有人通过您的链接报名。', 'Belum ada yang mendaftar melalui pautan anda.'],
     'mr.refOne': ['Sign-up through your link', '通过您的链接报名', 'Pendaftaran melalui pautan anda'],
     'mr.refPrivacy': ['To protect privacy, we don’t show who signed up.', '为保护隐私，我们不会显示报名者的身份。', 'Demi privasi, kami tidak memaparkan siapa yang mendaftar.'],
-    'mr.creditNote': ['Course credit comes off your next course fee. Ask us to apply it. It can’t be exchanged for cash.', '课程抵用金可抵扣下一次课程费用，请联系我们使用。不可兑换现金。', 'Kredit kursus ditolak daripada yuran kursus seterusnya. Minta kami menggunakannya. Tidak boleh ditukar kepada wang tunai.'],
+    'mr.creditNote': ['Course credit comes off your next course fee. Ask us to apply it. It can’t be combined with a tier discount or voucher, or exchanged for cash.', '课程抵用金可抵扣下一次课程费用，请联系我们使用。不可与等级折扣或优惠券同时使用，也不可兑换现金。', 'Kredit kursus ditolak daripada yuran kursus seterusnya. Minta kami menggunakannya. Tidak boleh digabungkan dengan diskaun peringkat atau baucar, atau ditukar kepada wang tunai.'],
   };
   ['en', 'zh', 'bm'].forEach((l, i) => { for (const k in TEXT) I18N[l][k] = TEXT[k][i]; });
 
@@ -95,6 +99,9 @@
   const tag = (s, key) => `<span class="mc-tag ${{requested: 'late', pending: 'late', approved: '', used: 'absent'}[s] ?? 'absent'}">${T(key || 'mr.s.' + s)}</span>`;
   const fig = (k, v, sub = '') => `<div><span class="mc-mut">${T(k)}</span><b>${v}</b>${sub && `<span class="mc-mut">${sub}</span>`}</div>`;
   const note = k => `<p class="mc-mut">${T(k)}</p>`;
+  const own = (o, k) => (o.tr[window.LANG] || {})[k] || o[k];      // a reward's wording in this language
+  const when = s => new Date(s).toLocaleString(locale(), {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+  const place = s => [esc(s.title), when(s.start), esc(s.venue)].filter(Boolean).join(' · ');
   let R = null;
 
   function validity(o) {
@@ -104,21 +111,21 @@
   function offerCard(o) {
     const why = o.state !== 'available' && T('mr.st.' + o.state, {t: () => esc(o.tier_names.join(' / ')), d: o.starts_on ? day(o.starts_on) : '', n: num(Math.max(0, o.points_cost - R.points.balance))});
     const who = [o.tier_names.length ? T('mr.st.tier', {t: () => esc(o.tier_names.join(' / '))}) : '', o.founding_only ? T('mr.st.founding') : ''].filter(Boolean).join(' · ') || T('mr.allMembers');
-    return `<article class="mc-sheet mc-offer"><h3>${esc(o.title)}</h3><p class="mc-pre">${esc(o.description)}</p>
-      <details><summary>${T('mr.details')}</summary><dl><dt>${T('mr.eligible')}</dt><dd>${who}</dd><dt>${T('mr.valid')}</dt><dd>${validity(o)}</dd><dt>${T('mr.howTo')}</dt><dd class="mc-pre">${esc(o.how_to_use)}</dd><dt>${T('mr.terms')}</dt><dd class="mc-pre">${esc(o.terms)}</dd></dl></details>
+    return `<article class="mc-sheet mc-offer"><h3>${esc(own(o, 'title'))}</h3><p class="mc-pre">${esc(own(o, 'description'))}</p>
+      <details><summary>${T('mr.details')}</summary><dl><dt>${T('mr.eligible')}</dt><dd>${who}</dd><dt>${T('mr.valid')}</dt><dd>${validity(o)}</dd><dt>${T('mr.howTo')}</dt><dd class="mc-pre">${esc(own(o, 'how_to_use'))}</dd><dt>${T('mr.terms')}</dt><dd class="mc-pre">${esc(own(o, 'terms'))}</dd></dl></details>
       <div class="mc-row mc-foot">${o.points_cost ? `<b>${T('mr.cost', {n: num(o.points_cost)})}</b>` : ''}${why ? `<span class="mc-mut">${why}</span>` : `<button type="button" class="mc-btn dk" onclick="mr.claim(${o.id})">${T('mr.claim')}</button>`}</div></article>`;
   }
   const offers = (list, empty) => list.length ? `<div class="mc-2">${list.map(offerCard).join('')}</div>` : `<div class="mc-sheet mc-mut">${T(empty)}</div>`;
   function claims(list) {
     if (!list.length) return '';
-    return `<div class="mc-sheet"><h2>${T('mr.mine')}</h2>${list.map(r => `<div class="mc-li">${I('gift')}<div><h3>${esc(r.title)}</h3>
-      ${r.voucher && r.status === 'approved' ? `<div class="mc-code" aria-label="${T('mr.voucher')}">${esc(r.voucher)}</div><span class="mc-mut">${T('mr.useBy', {d: day(r.expires_on)})}</span><p class="mc-mut mc-pre">${esc(r.how_to_use)}</p>` : `<span class="mc-mut">${day(r.on)}${r.points ? ' · ' + T('mr.cost', {n: num(r.points)}) : ''}</span>`}
+    return `<div class="mc-sheet"><h2>${T('mr.mine')}</h2>${list.map(r => `<div class="mc-li">${I('gift')}<div><h3>${esc(own(r, 'title'))}</h3>${r.session ? `<span class="mc-mut">${place(r.session)}</span>` : ''}
+      ${r.voucher && r.status === 'approved' ? `<div class="mc-code" aria-label="${T('mr.voucher')}">${esc(r.voucher)}</div>${r.session ? '' : `<span class="mc-mut">${T('mr.useBy', {d: day(r.expires_on)})}</span>`}<p class="mc-mut mc-pre">${esc(own(r, 'how_to_use'))}</p>` : `<span class="mc-mut">${day(r.on)}${r.points ? ' · ' + T('mr.cost', {n: num(r.points)}) : ''}</span>`}
       ${r.status === 'requested' ? `<div><button type="button" class="mc-link" onclick="mr.cancel(${r.id}, this)">${T('mr.cancelClaim')}</button></div>` : ''}</div>${tag(r.status)}</div>`).join('')}</div>`;
   }
   function history(currency, title) {
     const rows = R.history.filter(t => t.currency === currency), show = n => (n > 0 ? '+' : '−') + (currency === 'points' ? num(Math.abs(n)) : rm(Math.abs(n)));
     return `<div class="mc-sheet"><h2>${T(title)}</h2>${rows.length ? rows.map(t => line(t.amount > 0 ? 'spark' : 'gift', T('mr.k.' + t.kind),
-      [esc(t.detail), day(t.on), t.expires_on && t.status === 'approved' ? T('mr.expires', {d: day(t.expires_on)}) : ''].filter(Boolean).join(' · '),
+      [esc(t.kind === 'redeem' ? own(R.redemptions.find(r => r.title === t.detail) || {tr: {}, title: t.detail}, 'title') : t.detail), day(t.on), t.expires_on && t.status === 'approved' ? T('mr.expires', {d: day(t.expires_on)}) : ''].filter(Boolean).join(' · '),
       `<div class="mc-amt"><b>${show(t.amount)}</b>${t.status === 'approved' ? '' : tag(t.status)}</div>`)).join('') : note('mr.noHistory')}</div>`;
   }
 
@@ -126,7 +133,7 @@
     const {lifetime, next, per_hour} = R.tier, left = next ? next.at - lifetime : 0;
     return `<div class="mc-sheet"><h2>${T('mr.life')}: ${num(lifetime)}</h2>
       ${next ? `<progress class="mc-prog" max="${next.at}" value="${lifetime}" aria-label="${T('mr.life')}"></progress>` : ''}
-      <p><b>${!next ? T('mr.topTier') : left > 0 ? T('mr.toNext', {n: num(left), t: next.name}) : T('mr.nextSoon', {t: next.name})}</b></p><p class="mc-mut">${per_hour ? T('mr.lifeEarn', {n: per_hour}) + ' ' : ''}${T('mr.lifeHelp')}</p></div>`;
+      <p><b>${!next ? T('mr.topTier') : left > 0 ? T('mr.toNext', {n: num(left), t: next.name}) : T('mr.nextSoon', {t: next.name})}</b></p><p class="mc-mut">${per_hour ? T('mr.lifeEarn', {n: per_hour}) + ' ' : ''}${T('mr.lifeHelp')}</p>${R.tier.discount ? `<p class="mc-top">${T('mr.discount', {t: R.tier.name, n: R.tier.discount})}</p>` : ''}</div>`;
   }
 
   const PAGES = {
@@ -171,13 +178,15 @@
     claim: id => {
       const o = R.offers.find(x => x.id === id), d = document.createElement('dialog');
       d.className = 'mc-ask';
-      d.innerHTML = `<h3>${T('mr.qClaim', {t: V(o.title)})}</h3><p>${o.points_cost ? T('mr.qClaimCost', {n: num(o.points_cost), left: num(R.points.balance - o.points_cost)}) : T('mr.qClaimFree')}</p>
+      d.innerHTML = `<h3>${T('mr.qClaim', {t: V(own(o, 'title'))})}</h3><p>${o.points_cost ? T('mr.qClaimCost', {n: num(o.points_cost), left: num(R.points.balance - o.points_cost)}) : T('mr.qClaimFree')}</p>
+        ${o.sessions.length ? `<fieldset class="mc-pick"><legend>${T('mr.session')}</legend>${o.sessions.map((s, i) => `<label><input type="radio" name="run" value="${s.id}" ${i ? '' : 'checked'}><span>${place(s)}<br><span class="mc-mut">${T('mr.seatsLeft', {n: s.left})}</span></span></label>`).join('')}</fieldset>` : ''}
         <div class="mc-row"><button type="button" class="mc-btn lt">${T('mr.cancel')}</button><button type="button" class="mc-btn dk">${T('mr.claim')}</button></div>`;
       const [no, yes] = d.querySelectorAll('button');
       no.onclick = () => d.close();
       yes.onclick = async () => {
         yes.disabled = true;
-        try { await POST(`/api/membership/offers/${id}/claim`, {}); showToast(T('mr.claimed')); }
+        const run = d.querySelector('[name=run]:checked');
+        try { await POST(`/api/membership/offers/${id}/claim`, run ? {run_id: +run.value} : {}); showToast(T('mr.claimed')); }
         catch (e) { showToast(T('mr.claimFail'), true); }
         d.close();
         load(current);

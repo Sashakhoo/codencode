@@ -2,7 +2,8 @@
 Member Club phase 3: parent access
 ==================================
 An admin makes a private link for a parent. It opens a read-only page about one
-child: lessons, grades, released certificates and approved portfolio projects.
+child: contact details, payments, lessons, grades, points and rewards, released
+certificates and approved portfolio projects.
 
 - The link works like a password. Only its hash is stored, so it is shown once
   and replaced if lost. An admin can cancel it at any time.
@@ -20,8 +21,9 @@ from flask_login import current_user
 from sqlalchemy.orm import joinedload
 
 import membership as mc
+import membership_rewards
 import portfolio
-from models import (db, to_myt, Assignment, Certificate, Membership, ParentLink, PortfolioProject,
+from models import (db, to_myt, Assignment, Certificate, Enrollment, Membership, ParentLink, PortfolioProject,
                     Quiz, QuizAttempt, Submission, User)
 
 MAX_LINKS = 5       # per student
@@ -119,9 +121,14 @@ def init_app(app, admin_required, upcoming_classes):
         if not s:
             return refused()
         certs = Certificate.query.options(joinedload(Certificate.course)).filter_by(student_id=s.id)
-        # Name and learning records only: no email, phone, IC or payments.
+        paid = (Enrollment.query.options(joinedload(Enrollment.course)).filter_by(student_id=s.id)
+                .order_by(Enrollment.id.desc()))
+        # Never the IC number, payment remarks or voucher codes.
         return private(jsonify({
-            'name': s.name,
+            'name': s.name, 'email': s.email, 'phone': s.phone or '',
+            'payments': [{'course': e.course.title, 'status': e.payment_status or 'pending', 'amount': e.payment_amount,
+                          'off': e.payment_discount_amount, 'on': _day(e.paid_at)} for e in paid if e.course],
+            'club': membership_rewards.parent_summary(s.id),
             'courses': [{k: c[k] for k in ('title', 'total', 'completed', 'missed', 'remaining', 'recorded', 'recent')}
                         for c in mc.lesson_summary(s.id)],
             'upcoming': [{'title': u['title'], 'course': u['course_title'] or '', 'start': u['start_datetime']}

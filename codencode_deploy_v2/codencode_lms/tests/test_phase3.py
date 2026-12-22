@@ -64,7 +64,7 @@ def test_parent_sees_one_childs_records_only(admin, course):
     assert [(q['score'], q['passed']) for q in d['quizzes']] == [(90, True)]
     assert [x['number'] for x in d['certificates']] == ['CC-OUT']
     assert [p['title'] for p in d['projects']] == ['Approved one']
-    for secret in (kid.email, kid.phone, 'Other Child', 'Private', 'CC-HELD', 'Pending one', 'zoom'):
+    for secret in ('Other Child', 'Private', 'CC-HELD', 'Pending one', 'zoom'):
         assert secret not in r.text
     assert as_parent(token, f'projects/{good.id}/image').status_code == 200
     assert as_parent(token, f'projects/{held.id}/image').status_code == 404

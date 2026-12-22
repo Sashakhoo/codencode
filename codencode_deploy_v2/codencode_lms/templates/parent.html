@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Student record | codencode.my</title>
 <link rel="icon" href="/favicon.ico?v=co" sizes="any">
-<link rel="stylesheet" href="/static/css/membership.css?v=3">
+<link rel="stylesheet" href="/static/css/membership.css?v=4">
 <link rel="stylesheet" href="/static/css/portfolio.css?v=1">
 <style>
 *{box-sizing:border-box}
@@ -62,6 +62,46 @@ const T = {   // [English, Chinese, Malay]
   noCerts: ['No certificates yet.', '暂无证书。', 'Belum ada sijil.'],
   check: ['Check certificate', '查证证书', 'Semak sijil'],
   projects: ['Projects', '作品', 'Projek'],
+  payments: ['Payments', '付款', 'Bayaran'],
+  noPayments: ['No payments recorded.', '暂无付款记录。', 'Tiada rekod bayaran.'],
+  paid: ['Paid', '已付款', 'Dibayar'],
+  pending: ['Not paid yet', '尚未付款', 'Belum dibayar'],
+  overdue: ['Overdue', '已逾期', 'Lewat bayar'],
+  cancelled: ['Cancelled', '已取消', 'Dibatalkan'],
+  paidOn: ['Paid on {d}', '付款于 {d}', 'Dibayar pada {d}'],
+  off: ['{a} discount', '已减 {a}', 'Diskaun {a}'],
+  club: ['Points and rewards', '积分与奖励', 'Mata dan ganjaran'],
+  tier: ['Tier', '等级', 'Peringkat'],
+  points: ['Points to spend', '可用积分', 'Mata untuk digunakan'],
+  life: ['Lifetime points', '累计积分', 'Mata sepanjang hayat'],
+  credit: ['Course credit', '课程抵用金', 'Kredit kursus'],
+  toNext: ['{n} more lifetime points to reach {t}.', '再获 {n} 累计积分即可升级至 {t}。', '{n} lagi mata sepanjang hayat untuk mencapai {t}.'],
+  discount: ['{n}% off eligible course fees.', '合资格课程可享 {n}% 折扣。', 'Diskaun {n}% untuk yuran kursus yang layak.'],
+  rewards: ['Rewards', '奖励', 'Ganjaran'],
+  noRewards: ['No rewards are available right now.', '目前暂无奖励。', 'Tiada ganjaran buat masa ini.'],
+  only: ['{t} members', '仅限 {t} 会员', 'Ahli {t}'],
+  n: ['{n} points', '{n} 积分', '{n} mata'],
+  claims: ['Redeemed', '兑换记录', 'Penebusan'],
+  noClaims: ['Nothing redeemed yet.', '暂无兑换记录。', 'Belum ada penebusan.'],
+  s_requested: ['Being reviewed', '审核中', 'Sedang disemak'],
+  s_pending: ['Being reviewed', '审核中', 'Sedang disemak'],
+  s_approved: ['Ready to use', '可使用', 'Sedia digunakan'],
+  s_used: ['Used', '已使用', 'Digunakan'],
+  s_expired: ['Expired', '已过期', 'Luput'],
+  s_rejected: ['Not approved', '未获批准', 'Tidak diluluskan'],
+  s_cancelled: ['Cancelled', '已取消', 'Dibatalkan'],
+  s_voided: ['Returned', '已退回', 'Dikembalikan'],
+  useBy: ['Use by {d}', '请于 {d} 前使用', 'Guna sebelum {d}'],
+  history: ['Points history', '积分记录', 'Sejarah mata'],
+  noHistory: ['Nothing here yet.', '暂无记录。', 'Belum ada rekod.'],
+  k_enrolment: ['Course enrolment', '报读课程', 'Pendaftaran kursus'],
+  k_completion: ['Course completed', '完成课程', 'Kursus selesai'],
+  k_referral: ['Referral reward', '推荐奖励', 'Ganjaran rujukan'],
+  k_event: ['Event participation', '参与活动', 'Penyertaan acara'],
+  k_achievement: ['Learning achievement', '学习成就', 'Pencapaian pembelajaran'],
+  k_redeem: ['Reward claimed', '兑换奖励', 'Ganjaran dituntut'],
+  k_use: ['Used for a course', '用于课程', 'Digunakan untuk kursus'],
+  k_adjust: ['Adjustment', '调整', 'Pelarasan'],
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -84,8 +124,24 @@ function course(c) {
   return `<div class="mc-sheet"><h3>${esc(c.title)}</h3>${steps}<p class="mc-mut">${c.recorded ? t('progress', {d: c.completed, t: c.total, m: c.missed, r: c.remaining}) : t('notRecorded')}</p>
     ${c.recent.map(r => `<div class="mc-li"><div>${t('lesson', {n: r.session})}</div><span class="mc-tag ${r.status}">${T[r.status] ? t(r.status) : esc(r.status)}</span></div>`).join('')}</div>`;
 }
+const num = n => n.toLocaleString('en-MY'), rm = v => 'RM ' + v.toLocaleString('en-MY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const own = o => (o.tr[['', 'zh', 'bm'][lang]] || {}).title || o.title;      // the reward's name in this language
+const tag = (text, kind = '') => `<span class="mc-tag ${kind}">${text}</span>`;
+const payment = p => line(esc(p.course), join(p.on && t('paidOn', {d: day(p.on)}), p.off ? t('off', {a: rm(p.off)}) : ''),
+  `<div style="text-align:right">${p.amount === null ? '' : `<div class="pa-score">${rm(p.amount)}</div>`}${tag(T[p.status] ? t(p.status) : esc(p.status), {paid: '', pending: 'late'}[p.status] ?? 'absent')}</div>`);
+function club(c) {
+  const fig = (k, v) => `<div><span class="mc-mut">${t(k)}</span><b>${v}</b></div>`, n = c.tier.next, left = n ? n.at - c.tier.lifetime : 0;
+  const status = s => tag(t('s_' + s), {approved: '', requested: 'late', pending: 'late'}[s] ?? 'absent');
+  const named = title => { const r = c.redemptions.find(x => x.title === title); return r ? own(r) : title; };
+  return `<h2>${t('club')}</h2><div class="mc-figs">${fig('tier', esc(c.tier.name))}${fig('points', num(c.points))}${fig('life', num(c.tier.lifetime))}${fig('credit', rm(c.credit_sen / 100))}</div>
+    ${left > 0 || c.tier.discount ? `<p class="mc-mut">${[left > 0 ? t('toNext', {n: num(left), t: n.name}) : '', c.tier.discount ? t('discount', {n: c.tier.discount}) : ''].filter(Boolean).join(' ')}</p>` : ''}
+    <div class="mc-2">${sheet('rewards', c.offers.map(o => line(esc(own(o)), o.tier_names.length ? t('only', {t: o.tier_names.join(' / ')}) : '', `<span class="pa-score">${t('n', {n: num(o.points)})}</span>`)), 'noRewards')}
+    ${sheet('claims', c.redemptions.map(r => line(esc(own(r)), join(r.points ? t('n', {n: num(r.points)}) : '', r.session ? when(r.session.start) : r.status === 'approved' ? t('useBy', {d: day(r.expires_on)}) : day(r.on)), status(r.status))), 'noClaims')}</div>
+    ${sheet('history', c.history.map(h => line(t('k_' + h.kind), join(esc(h.kind === 'redeem' ? named(h.detail) : h.detail), day(h.on)),
+      `<div style="text-align:right"><span class="pa-score">${h.amount > 0 ? '+' : '−'}${h.currency === 'credit' ? rm(Math.abs(h.amount) / 100) : num(Math.abs(h.amount))}</span>${h.status === 'approved' ? '' : `<br>${status(h.status)}`}</div>`)), 'noHistory')}`;
+}
 function body() {
-  return `<div class="mc-in"><div><h2 class="pa-name">${esc(D.name)}</h2><p class="mc-mut">${t('title')}</p></div><div class="mc-note">${t('intro')}</div>
+  return `<div class="mc-in"><div><h2 class="pa-name">${esc(D.name)}</h2><p class="mc-mut">${t('title')}</p><p class="mc-mut" style="overflow-wrap:anywhere">${join(esc(D.email), esc(D.phone))}</p></div><div class="mc-note">${t('intro')}</div>
     <h2>${t('lessons')}</h2>${D.courses.length ? D.courses.map(course).join('') : `<div class="mc-sheet mc-mut">${t('noCourses')}</div>`}
     ${sheet('upcoming', D.upcoming.map(u => line(esc(u.title), join(when(u.start), esc(u.course)))), 'noUpcoming')}
     <div class="mc-2">${sheet('work', D.work.map(w => line(esc(w.title), join(esc(w.course), t('handedIn', {d: day(w.on)})),
@@ -93,6 +149,7 @@ function body() {
         w.feedback ? `<p class="mc-pre pa-say">${t('feedback', {f: w.feedback})}</p>` : '')), 'noWork')}
       ${sheet('quizzes', D.quizzes.map(q => line(esc(q.title), join(esc(q.course), t(q.passed ? 'passed' : 'notPassed')), `<span class="pa-score">${q.score}%</span>`)), 'noQuizzes')}</div>
     ${sheet('certs', D.certificates.map(c => line(esc(c.course), join(esc(c.number), day(c.on)), c.number ? `<a href="/verify/${encodeURIComponent(c.number)}" target="_blank" rel="noopener noreferrer">${t('check')}</a>` : '')), 'noCerts')}
+    ${sheet('payments', D.payments.map(payment), 'noPayments')}${D.club ? club(D.club) : ''}
     ${D.projects.length ? `<h2>${t('projects')}</h2><div class="mp-grid">${D.projects.map(p => `<article class="mc-sheet mp-card"><img alt="${esc(p.title)}" data-p="${p.id}" ${pictures[p.id] ? `src="${pictures[p.id]}"` : ''}><div class="mp-body"><h3>${esc(p.title)}</h3><span class="mc-mut">${esc(p.course)}</span>${p.description ? `<p class="mc-pre">${esc(p.description)}</p>` : ''}</div></article>`).join('')}</div>` : ''}</div>`;
 }
 function render() {

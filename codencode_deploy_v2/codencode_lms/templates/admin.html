@@ -3932,9 +3932,10 @@
         <div id="ar-course-hint" style="font-size:11px;color:var(--text-dim);margin-top:4px"></div>
       </div>
       <div class="form-group" style="margin-bottom:14px">
-        <label class="form-label">Invoice amount (RM)</label>
-        <input class="form-input" type="number" id="ar-amount" min="0" step="0.01" inputmode="decimal" placeholder="Leave blank to set it later in Finance" oninput="this.dataset.touched='1'" />
+        <label class="form-label" id="ar-amount-label" for="ar-amount">Invoice amount (RM)</label>
+        <input class="form-input" type="number" id="ar-amount" min="0" step="0.01" inputmode="decimal" placeholder="Leave blank to set it later in Finance" oninput="this.dataset.touched='1';showMemberPrice()" />
         <div id="ar-amount-hint" style="font-size:11px;color:var(--text-dim);margin-top:4px"></div>
+        <div id="ar-benefits" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13px"></div>
       </div>
       <div class="form-group" style="margin-bottom:14px">
         <label class="form-label">Payment</label>
@@ -4057,6 +4058,16 @@
     <div class="form-group" style="margin-bottom:14px">
       <label class="form-label" data-i18n="am.gReviewLink">Google Review Link <span style="color:var(--text-dim);font-size:10px" data-i18n="am.hOverrideBiz">(optional, overrides business default)</span></label>
       <input class="form-input" id="run-google-review" placeholder="https://g.page/r/..." />
+    </div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="form-group">
+        <label class="form-label" for="run-redeem-offer" data-i18n="mcr.seatFor">Seats for member points</label>
+        <select class="form-select" id="run-redeem-offer" onchange="document.getElementById('run-redeem-seats').disabled = !this.value"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="run-redeem-seats" data-i18n="mcr.seatNum">Number of seats</label>
+        <input class="form-input" type="number" id="run-redeem-seats" min="1" step="1" />
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('modal-schedule-run')"><span data-i18n="btn.cancel">Cancel</span></button>
@@ -6166,6 +6177,44 @@ function guessCourseId(picked) {
   return best ? String(best.id) : '';
 }
 
+// What a member can use on this course. The server works out the final price again.
+let memberBenefits = null;
+async function loadMemberBenefits(uid) {
+  const box = document.getElementById('ar-benefits'), e = escHtml, rm = sen => 'RM' + (sen / 100).toFixed(2);
+  memberBenefits = null;
+  box.style.display = 'none';
+  document.getElementById('ar-amount-label').textContent = 'Invoice amount (RM)';
+  if (!uid) return;
+  let b;
+  try { b = await GET(`/api/admin/membership/students/${uid}/benefits`); }
+  catch (err) { toast('Couldn’t load this member’s discounts. Close this window and try again.', true); return; }
+  if (!b || !(b.percent || b.vouchers.length || b.credit_sen)) return;
+  memberBenefits = b;
+  document.getElementById('ar-amount-label').textContent = 'Course fee before member discounts (RM)';
+  const row = 'display:flex;gap:10px;align-items:center;margin-bottom:8px;cursor:pointer';
+  box.innerHTML = `<div style="font-weight:600;margin-bottom:8px">${e(b.tier)} member</div>
+    ${b.percent ? `<label style="${row}"><input type="checkbox" id="ab-tier" checked onchange="showMemberPrice(this)"> ${b.percent}% tier discount</label>` : ''}
+    ${b.vouchers.length ? `<label style="display:block;margin-bottom:8px">Voucher (one per course)<select class="form-select" id="ab-voucher" style="margin-top:4px" onchange="showMemberPrice(this)"><option value="">— none —</option>${b.vouchers.map(v => `<option value="${v.id}">${e(v.title)}, ${e(v.code)}, use by ${v.expires_on}</option>`).join('')}</select></label>` : ''}
+    ${b.credit_sen ? `<label style="${row}"><input type="checkbox" id="ab-credit" onchange="showMemberPrice(this)"> Use referral credit instead (${rm(b.credit_sen)} available)</label>` : ''}
+    <div id="ab-total" style="font-weight:600" aria-live="polite"></div>`;
+  box.style.display = 'block';
+  showMemberPrice();
+}
+// Referral credit is used on its own, so choosing it clears the others and the reverse.
+function showMemberPrice(changed) {
+  const b = memberBenefits;
+  if (!b) return null;
+  const [tier, voucher, credit] = ['ab-tier', 'ab-voucher', 'ab-credit'].map(i => document.getElementById(i));
+  if (changed && changed === credit) { if (credit.checked) { if (tier) tier.checked = false; if (voucher) voucher.value = ''; } }
+  else if (changed && credit) credit.checked = false;
+  const fee = Math.round(parseFloat(document.getElementById('ar-amount').value) * 100);
+  const v = voucher && b.vouchers.find(x => x.id === +voucher.value), off = tier && tier.checked ? Math.round(fee * b.percent / 100) : 0;
+  const use = {tier_discount: !!(tier && tier.checked), voucher_ids: v ? [v.id] : [], credit_sen: credit && credit.checked ? Math.min(b.credit_sen, fee || 0) : 0};
+  const total = Math.max(0, fee - off - (v ? v.sen : 0) - use.credit_sen);
+  document.getElementById('ab-total').textContent = Number.isNaN(fee) ? 'Enter the course fee to use these. If it stays blank, nothing is taken off.' : `They pay RM${(total / 100).toFixed(2)}`;
+  return use;
+}
+
 async function openApproveRegistration(id) {
   const r = (S.registrations || []).find(x => x.id === id);
   if (!r) return;
@@ -6189,7 +6238,7 @@ async function openApproveRegistration(id) {
   document.getElementById('ar-parent-row').style.display = r.parent_email ? 'flex' : 'none';
   document.getElementById('ar-parent').checked = !!r.parent_email && !r.existing_user_id;
   document.getElementById('ar-parent-text').textContent = `${r.parent_name}, ${r.parent_email}.` +
-    (r.existing_user_id ? ' This student already has an account. Tick only if you know this is their parent, because the link shows all their records.' : ' Shows the child’s lessons, grades and certificates.');
+    (r.existing_user_id ? ' This student already has an account. Tick only if you know this is their parent, because the link shows all their records.' : ' Shows the child’s contact details, payments, lessons, grades, points and certificates.');
 
   const guess = guessCourseId(r.course);
   document.getElementById('ar-course').innerHTML = `<option value="">— choose LMS course —</option>` +
@@ -6209,7 +6258,7 @@ async function openApproveRegistration(id) {
   document.getElementById('ar-remarks').value = '';
   const amt = document.getElementById('ar-amount');
   amt.value = ''; delete amt.dataset.touched;
-  await fillApproveAmount();
+  await Promise.all([fillApproveAmount(), loadMemberBenefits(r.existing_user_id)]);
   document.getElementById('ar-form').style.display = 'block';
   document.getElementById('ar-result').style.display = 'none';
   document.getElementById('ar-submit').disabled = false;
@@ -6234,6 +6283,7 @@ async function fillApproveAmount() {
     : {fee: null};
   if (turn !== approveFeeRequest) return;      // the choice changed meanwhile
   if (!amt.dataset.touched) amt.value = fee == null ? '' : fee;
+  showMemberPrice();
   hint.textContent = fee == null
     ? 'No standard price for this course. Type the amount, or leave blank to set it in Finance.'
     : `Standard price for ${label}. Change it if this student pays differently.`;
@@ -6303,6 +6353,7 @@ async function submitApproveRegistration() {
     send_parent_link: document.getElementById('ar-parent').checked,
     amount:         document.getElementById('ar-amount').value === '' ? null : parseFloat(document.getElementById('ar-amount').value),
   };
+  if (body.amount !== null) body.benefits = showMemberPrice();
   if (!body.course_id) { toast('Choose an LMS course first.', true); document.getElementById('ar-course').focus(); return; }
   const btn = document.getElementById('ar-submit');
   btn.disabled = true;
@@ -6320,6 +6371,7 @@ async function submitApproveRegistration() {
       <ul style="margin:0 0 14px;padding-left:18px;line-height:1.8;font-size:13px">
         <li>${res.account_created ? 'Created student account' : 'Used their existing account'} · ${e(r.email)}</li>
         <li>Enrolled in <strong>${e(res.course_title)}</strong>${body.payment_status === 'paid' ? ' (paid)' : ' (payment pending)'}</li>
+        ${res.price ? `<li>Pays <strong>RM${res.price.total.toFixed(2)}</strong> after RM${res.price.off.toFixed(2)} off: ${e(res.price.note)}</li>` : ''}
         ${res.card && res.card.member_id ? `<li>${res.card.issued ? 'Classic member card issued' : 'Already a member'}: <strong>${e(res.card.member_id)}</strong></li>` : ''}
         ${res.welcome_sent ? '<li>Welcome email sent with login details</li>' : ''}
         ${res.parent_link && res.parent_link.status === 'sent' ? `<li>Parent link emailed · ${e(r.parent_email)}</li>` : ''}
@@ -7620,6 +7672,21 @@ async function deleteWorkshop(wid) {
   } catch(e) { toast(e.message, true); }
 }
 
+async function fillRunSeats(run) {
+  const sel = document.getElementById('run-redeem-offer'), seats = document.getElementById('run-redeem-seats');
+  const pick = run && run.redeem_seats ? String(run.redeem_offer_id) : '';
+  sel.dataset.ready = '';
+  sel.innerHTML = `<option value="">${T('mcr.seatNone')}</option>`;
+  seats.value = run && run.redeem_seats || '';
+  seats.disabled = !pick;
+  try {
+    const list = await GET('/api/admin/membership/seat-rewards');
+    sel.innerHTML += list.map(o => `<option value="${o.id}">${escHtml(o.title)}</option>`).join('');
+    sel.value = pick;
+    sel.dataset.ready = '1';      // not loaded: leave the saved seats alone
+  } catch (err) { toast(err.message, true); }
+}
+
 function openScheduleRunModal(wid) {
   document.getElementById('run-modal-title').textContent = T('btn.scheduleRun');
   document.getElementById('run-workshop-id').value = wid;
@@ -7634,6 +7701,7 @@ function openScheduleRunModal(wid) {
   const sel = document.getElementById('run-teacher');
   sel.innerHTML = `<option value="">${T('aj.optNoneDash')}</option>` +
     (S.teachers || []).map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  fillRunSeats(null);
   openModal('modal-schedule-run');
 }
 
@@ -7654,6 +7722,7 @@ function openEditRunModal(rid) {
   sel.innerHTML = `<option value="">${T('aj.optNoneDash2')}</option>` +
     (S.teachers || []).map(t => `<option value="${t.id}">${t.name}</option>`).join('');
   sel.value = run.teacher_id || '';
+  fillRunSeats(run);
   openModal('modal-schedule-run');
 }
 
@@ -7671,6 +7740,12 @@ async function saveScheduleRun() {
     teacher_id: document.getElementById('run-teacher').value || null,
     google_review_url: document.getElementById('run-google-review').value,
   };
+  const reward = document.getElementById('run-redeem-offer');
+  if (reward.dataset.ready) {
+    payload.redeem_offer_id = +reward.value || null;
+    payload.redeem_seats = reward.value ? +document.getElementById('run-redeem-seats').value : 0;
+    if (reward.value && !payload.redeem_seats) { document.getElementById('run-redeem-seats').focus(); toast(T('mcr.seatNum'), true); return; }
+  }
   try {
     if (rid) await PUT(`/api/admin/workshop-runs/${rid}`, payload);
     else await POST(`/api/admin/workshops/${wid}/runs`, payload);
@@ -9199,9 +9274,9 @@ async function triggerWelcomeReminders() {
 }
 </script>
 <script src="/static/js/membership-admin.js?v=9"></script>
-<script src="/static/js/membership-rewards-admin.js?v=3"></script>
+<script src="/static/js/membership-rewards-admin.js?v=4"></script>
 <script src="/static/js/portfolio-review.js?v=1"></script>
-<script src="/static/js/membership-more-admin.js?v=2"></script>
+<script src="/static/js/membership-more-admin.js?v=3"></script>
 </body>
 </html>
 

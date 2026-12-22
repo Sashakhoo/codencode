@@ -43,6 +43,8 @@ _LAST_NUMBER = 'last_member_number'
 TIERS = (('classic', 'Classic'), ('premium', 'Premium'), ('elite', 'Elite'))
 # Lifetime points that reach each tier until an admin changes them in Settings.
 TIER_POINTS = {'classic': 0, 'premium': 2800, 'elite': 5600}
+# Percent off a course fee. A higher tier's discount replaces the lower one.
+TIER_DISCOUNT = {'classic': 0, 'premium': 5, 'elite': 10}
 # Printed card: lighter corner, darker corner. Keep in step with membership.css.
 CARD_COLOURS = {'classic': ('#0F4530', '#041C13'), 'premium': ('#1D3557', '#0E1B2E'),
                 'elite': ('#262626', '#0D0D0D')}
@@ -77,9 +79,17 @@ def get_settings():
     return {k: (stored[k] == '1' if k in stored else default) for k, default in BOOL_SETTINGS.items()}
 
 
+def _by_tier(name, defaults):
+    stored = {s.key: s.value for s in MembershipSetting.query.filter(MembershipSetting.key.startswith(name + ':'))}
+    return {code: int(stored.get(f'{name}:{code}', default)) for code, default in defaults.items()}
+
+
 def get_tier_points():
-    stored = {s.key: s.value for s in MembershipSetting.query.filter(MembershipSetting.key.like('tier_points:%'))}
-    return {code: int(stored.get(f'tier_points:{code}', default)) for code, default in TIER_POINTS.items()}
+    return _by_tier('tier_points', TIER_POINTS)
+
+
+def get_tier_discounts():
+    return _by_tier('tier_discount', TIER_DISCOUNT)
 
 
 def is_enabled():
@@ -547,10 +557,10 @@ def init_app(app, student_required, admin_required, csv_safe):
             rows.append({**_member_dict(m), 'id': m.id, 'student_id': m.user_id, 'name': m.user.name,
                          'email': m.user.email, 'tier_id': m.tier_id,
                          'card_version': card.version if card else None})
-        reach = get_tier_points()
+        reach, off = get_tier_points(), get_tier_discounts()
         return jsonify({
             'settings': get_settings(), 'members': rows, 'candidates': build_candidates(),
-            'tiers': [{**t.to_dict(), 'points': reach[t.code]} for t in MembershipTier.query.order_by(MembershipTier.id)],
+            'tiers': [{**t.to_dict(), 'points': reach[t.code], 'discount': off[t.code]} for t in MembershipTier.query.order_by(MembershipTier.id)],
             'audit': [a.to_dict() for a in MembershipAuditLog.query
                       .order_by(MembershipAuditLog.id.desc()).limit(50)],
         })

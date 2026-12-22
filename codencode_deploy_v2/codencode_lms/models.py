@@ -1091,6 +1091,8 @@ class WorkshopRun(db.Model):
     teacher_id         = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     google_review_url  = db.Column(db.String(500))    # overrides the business-wide default when set
     feedback_token     = db.Column(db.String(32), unique=True)  # public feedback-form link, not a guessable ID
+    redeem_offer_id    = db.Column(db.Integer)        # the MemberOffer whose seats this run gives out
+    redeem_seats       = db.Column(db.Integer)        # how many seats members can book with points
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
 
     workshop  = db.relationship('Workshop', back_populates='runs')
@@ -1123,13 +1125,17 @@ class WorkshopRun(db.Model):
             'teacher_name': self.teacher.name if self.teacher else '',
             'google_review_url': self.google_review_url or '',
             'feedback_token': self.feedback_token,
+            'redeem_offer_id': self.redeem_offer_id,
+            'redeem_seats': self.redeem_seats or 0,
             'attendee_count': len(self.attendees),
             'attended_count': attended_count,
             'paid_count': paid_count,
             'feedback_count': len(self.feedback),
             'avg_event_rating': avg_event,
             'avg_teacher_rating': avg_teacher,
-            'revenue': round(paid_count * price, 2) if price is not None else None,
+            # Seats booked with points bring in nothing.
+            'revenue': round(price * sum(1 for a in self.attendees if a.payment_status == 'paid' and a.payment_amount != 0), 2)
+            if price is not None else None,
         }
 
 
@@ -1447,6 +1453,9 @@ class MemberOffer(db.Model):
     per_year      = db.Column(db.Boolean, nullable=False, default=False)  # per_member resets each 1 January
     voucher_days  = db.Column(db.Integer, nullable=False, default=90)
     is_published  = db.Column(db.Boolean, nullable=False, default=False)
+    voucher_sen   = db.Column(db.Integer, default=0)         # taken off a course fee
+    needs_session = db.Column(db.Boolean, default=False)     # a seat in a scheduled WorkshopRun
+    translations  = db.Column(db.Text)                       # JSON: {zh|bm: {title, description, ...}}
     created_at    = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -1461,6 +1470,8 @@ class Redemption(db.Model):
     points         = db.Column(db.Integer, nullable=False, default=0)
     status         = db.Column(db.String(10), nullable=False, default='requested')  # requested | approved | used | rejected | cancelled
     voucher_code   = db.Column(db.String(20), unique=True)
+    voucher_sen    = db.Column(db.Integer, default=0)
+    run_id         = db.Column(db.Integer, index=True)      # the WorkshopRun seat, if any
     expires_on     = db.Column(db.Date)
     created_at     = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     decided_at     = db.Column(db.DateTime)

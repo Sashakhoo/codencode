@@ -122,3 +122,4 @@
 .mc-ask h3{margin:0 0 8px;font:400 20px/1.35 McSerif,Georgia,'Songti SC',serif;color:#08271D}.mc-ask p{margin:0 0 18px;color:#5F675F}.mc-ask .mc-row{justify-content:flex-end}
 .mc-figs3 b{white-space:nowrap}
 @media(max-width:760px){.mc .mc-figs3{grid-template-columns:1fr 1fr}.mc .mc-figs3>div{border-bottom:0}.mc .mc-figs3>div:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+.mc-pick{border:0;margin:0 0 18px;padding:0;display:grid;gap:10px}.mc-pick legend{font-weight:600;padding:0;margin-bottom:8px}.mc-pick label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.mc-pick input{margin-top:4px;accent-color:#0F4530}
