@@ -1,20 +1,34 @@
 # codencode.my LMS
 
-Simple Flask + PostgreSQL (or SQLite) Learning Management System.
+Flask + PostgreSQL (or SQLite) Learning Management System, with the Member Club, parent page and portfolios.
+
+Run the tests with `python -m pytest tests`.
 
 ## Files
 
 ```
 codencode_lms/
-├── app_simple.py          ← entire backend (one file)
-├── requirements.txt
-├── templates/
-│   └── lms.html           ← entire frontend (one file)
-└── uploads/               ← created automatically
-    ├── videos/
-    ├── materials/
-    ├── submissions/
-    └── briefs/
+├── app.py                  ← web app: pages, API routes, start-up tasks
+├── models.py               ← database tables
+├── membership.py           ← Member Club: cards, tiers, points
+├── membership_rewards.py   ← rewards, claims, vouchers, referrals
+├── membership_analytics.py ← Member Club figures for the admin page
+├── parent_access.py        ← parent links and the parent page data
+├── portfolio.py            ← student project portfolios
+├── priority.py             ← priority registration
+├── standards.py            ← shared rules (phone numbers, Foon Yew)
+├── gcal.py                 ← Google Calendar sync
+├── seeds/                  ← starting data loaded on boot
+│   ├── curriculum.py       ←   course sessions and their decks
+│   ├── python_quizzes.py   ←   Python Fundamentals quizzes
+│   ├── ml_quizzes.py       ←   Machine Learning quizzes
+│   └── rewards.py          ←   the Member Club rewards list
+├── templates/              ← pages (lms.html = student, admin.html = admin/teacher, parent.html = parents)
+├── static/                 ← styles, scripts, fonts and pictures
+├── bundled_materials/      ← course decks copied to uploads/ on boot
+├── tools/                  ← one-off scripts run by hand
+├── tests/                  ← pytest tests
+└── uploads/                ← created automatically, not in git
 ```
 
 ---
@@ -23,7 +37,7 @@ codencode_lms/
 
 ```bash
 pip install -r requirements.txt
-python app_simple.py
+python app.py
 ```
 
 Open http://localhost:5000
@@ -44,10 +58,8 @@ CREATE DATABASE codencode_lms;
 2. Set environment variable before running:
 ```bash
 export DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/codencode_lms"
-python app_simple.py
+python app.py
 ```
-
-3. Change `get_db()` in `app_simple.py` (instructions are in the comments at the top of the function).
 
 ---
 
@@ -58,7 +70,7 @@ python app_simple.py
 pip install gunicorn
 
 # Run
-gunicorn -w 2 -b 0.0.0.0:5000 "app_simple:app"
+gunicorn -w 2 -b 0.0.0.0:5000 "app:app"
 ```
 
 Nginx config snippet:

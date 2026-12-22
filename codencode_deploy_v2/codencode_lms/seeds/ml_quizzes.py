@@ -4,7 +4,7 @@ Week 7 covers Weeks 1-7 (a few Weeks 1-4 questions, different ones than the
 Week 4 quiz uses, plus Neural Networks, LSTM & Time Series, and Ensembles &
 Model Tuning). Written from the Session 01-07 slide decks. Each question:
 (text, correct, [3 wrong], explanation). The correct answer is listed first
-here and shuffled deterministically on seed - same format as quiz_seed_python.py."""
+here and shuffled deterministically on seed - same format as seeds/python_quizzes.py."""
 
 _WEEK4_QUESTIONS = [
     ('In a dataset, what is a "feature"?', 'One measurable input column, like size or price',

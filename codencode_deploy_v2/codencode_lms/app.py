@@ -32,7 +32,7 @@ load_dotenv()
 
 import click
 from flask import (Flask, request, jsonify, send_from_directory, send_file,
-                   g, redirect, url_for, Response)
+                   redirect, url_for, Response)
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 from sqlalchemy import text
@@ -101,8 +101,6 @@ os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'receipts'), exist_ok=True
 os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'avatars'), exist_ok=True)
 
 _zoom_token_cache = {'token': None, 'expires_at': 0, 'api_url': 'https://api.zoom.us'}
-
-
 
 
 @login_manager.user_loader
@@ -2975,24 +2973,6 @@ def teacher_bulk_attendance(cid):
         _set_attendance(cid, r.get('student_id'), session_num,
                         r.get('status', 'absent'), r.get('notes', ''))
     return jsonify({'ok': True, 'updated': len(records)})
-
-
-# ─────────────────────────────────────────────
-# Email test route (admin only)
-# ─────────────────────────────────────────────
-@app.route('/api/admin/test-email')
-@login_required
-def test_email():
-    if current_user.role != 'admin':
-        return jsonify({'error': 'Forbidden'}), 403
-    to = request.args.get('to', current_user.email)
-    ok = send_email(
-        to,
-        'codencode.my — Email test',
-        _email_wrapper('Email is working!',
-            '<p>This is a test email from your codencode.my LMS. SMTP is configured correctly.</p>')
-    )
-    return jsonify({'sent': ok, 'to': to})
 
 
 # ─────────────────────────────────────────────
@@ -6213,9 +6193,9 @@ def _python_target_courses():
     """Every course with Python Fundamentals content at sessions 1-7: the
     standalone course, and the "Python and Machine Learning" bundle course
     (Python sits unshifted at 1-7 there too - only the ML side is offset).
-    Reads course-matching straight from curriculum_seed.CURRICULUM so this
+    Reads course-matching straight from seeds.curriculum.CURRICULUM so this
     always agrees with where the actual lesson materials were placed."""
-    from curriculum_seed import CURRICULUM
+    from seeds.curriculum import CURRICULUM
     seen = {}
     for spec in CURRICULUM:
         if 'python fundamentals' not in spec['include'] and 'fixup_ml_cutoff' not in spec:
@@ -6230,7 +6210,7 @@ def _ml_target_courses():
     content: the standalone course at offset 0, and the bundle course with
     ML sessions shifted by however many Python sessions precede them there
     (so Week 4 of ML becomes the bundle's actual session 4+offset)."""
-    from curriculum_seed import CURRICULUM
+    from seeds.curriculum import CURRICULUM
     out = []
     for spec in CURRICULUM:
         is_ml_standalone = 'python' in spec.get('exclude', []) and any('machine learning' in t for t in spec['include'])
@@ -6254,7 +6234,7 @@ def seed_python_fundamentals_quizzes():
     startup. Never blocks startup."""
     try:
         import random
-        from quiz_seed_python import PYTHON_FUNDAMENTALS_QUIZZES, RETIRED_TITLES
+        from seeds.python_quizzes import PYTHON_FUNDAMENTALS_QUIZZES, RETIRED_TITLES
         for course in _python_target_courses():
             for old in Quiz.query.filter(Quiz.course_id == course.id, Quiz.title.in_(RETIRED_TITLES)).all():
                 if not QuizAttempt.query.filter_by(quiz_id=old.id).first():
@@ -6353,7 +6333,7 @@ def seed_ml_quizzes():
     idempotent by (course, title), never blocks startup."""
     try:
         import random
-        from ml_quiz_seed import ML_QUIZZES
+        from seeds.ml_quizzes import ML_QUIZZES
         for course, offset in _ml_target_courses():
             for spec in ML_QUIZZES:
                 existing = Quiz.query.filter_by(course_id=course.id, title=spec['title']).first()
@@ -6640,7 +6620,7 @@ def enforce_python_fundamentals_curriculum_materials():
     range and is never touched. Runs on every start; a no-op once only
     our own files remain. Never blocks startup."""
     try:
-        from curriculum_seed import PYTHON_SESSIONS, PYTHON_SESSION_EXTRAS
+        from seeds.curriculum import PYTHON_SESSIONS, PYTHON_SESSION_EXTRAS
     except Exception as exc:
         app.logger.warning('Python Fundamentals material policy skipped (import): %s', exc)
         return
@@ -6679,7 +6659,7 @@ def enforce_python_intermediate_curriculum_materials():
     bundled versions. Homework files (titles starting with "Homework") are
     kept untouched."""
     try:
-        from curriculum_seed import PYTHON_INTERMEDIATE_SESSIONS
+        from seeds.curriculum import PYTHON_INTERMEDIATE_SESSIONS
     except Exception as exc:
         app.logger.warning('Python Intermediate material policy skipped (import): %s', exc)
         return
@@ -6718,7 +6698,7 @@ def enforce_cybersecurity_curriculum_materials():
     Cybersecurity courses whose filename isn't one of our own bundled
     cyber-session-*.html / activity files, so the seeder can replace them."""
     try:
-        from curriculum_seed import CYBERSECURITY_SESSIONS, CYBERSECURITY_SESSION_EXTRAS
+        from seeds.curriculum import CYBERSECURITY_SESSIONS, CYBERSECURITY_SESSION_EXTRAS
     except Exception as exc:
         app.logger.warning('Cybersecurity material policy skipped (import): %s', exc)
         return
@@ -6751,57 +6731,6 @@ def enforce_cybersecurity_curriculum_materials():
             db.session.rollback()
             app.logger.warning('Cybersecurity material policy failed for course %s (%r): %s',
                                course.id, course.title, exc)
-
-
-@app.route('/api/admin/debug/python-fundamentals')
-@admin_required
-def api_debug_python_fundamentals():
-    """Temporary diagnostic: dump exactly what's live for every course
-    matched as Python Fundamentals content, plus whether each of our own
-    pf-session-NN.html files actually exists on disk (bundled_materials/
-    source AND the served uploads/materials/ copy) so a stale-slide report
-    can be root-caused instead of guessed at. Safe to remove once the
-    stale-material issue is confirmed resolved."""
-    from curriculum_seed import PYTHON_SESSIONS
-    bundled_dir = os.path.join(os.path.dirname(__file__), 'bundled_materials')
-    served_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'materials')
-    own_filenames = [fn for _, _, fn in PYTHON_SESSIONS]
-    files = {}
-    for fn in own_filenames:
-        b = os.path.join(bundled_dir, fn)
-        s = os.path.join(served_dir, fn)
-        files[fn] = {
-            'in_bundled_materials': os.path.exists(b),
-            'bundled_size': os.path.getsize(b) if os.path.exists(b) else None,
-            'in_served_uploads': os.path.exists(s),
-            'served_size': os.path.getsize(s) if os.path.exists(s) else None,
-        }
-    courses_out = []
-    for course in _python_target_courses():
-        mats = Material.query.filter_by(course_id=course.id).order_by(Material.session).all()
-        courses_out.append({
-            'course_id': course.id,
-            'course_title': course.title,
-            'course_programme': course.programme,
-            'total_sessions': course.total_sessions,
-            'materials': [
-                {'session': m.session, 'title': m.title, 'filename': m.filename,
-                 'is_own_file': m.filename in own_filenames, 'id': m.id}
-                for m in mats
-            ],
-        })
-    # every course row in the DB whose title even loosely mentions "python",
-    # in case the real course's title doesn't actually contain "fundamentals"
-    all_python_ish = [
-        {'id': c.id, 'title': c.title, 'programme': c.programme}
-        for c in Course.query.filter(db.func.lower(Course.title).like('%python%')).all()
-    ]
-    return jsonify({
-        'own_filenames': own_filenames,
-        'files_on_disk': files,
-        'matched_courses': courses_out,
-        'all_courses_with_python_in_title': all_python_ish,
-    })
 
 
 @app.route('/api/admin/resync-curriculum-materials', methods=['POST'])
@@ -6951,7 +6880,7 @@ def _looks_like_session_deck(material):
 
 
 def seed_course_curriculum_materials():
-    """Real per-session lesson decks (curriculum_seed.py) for Python
+    """Real per-session lesson decks (seeds/curriculum.py) for Python
     Fundamentals and Machine Learning. Each session file already has its own
     slide nav, so it's stored as a single HTML Material (like the site's
     existing 'Session_NN_Student_*.html' decks) rather than split into
@@ -6971,9 +6900,9 @@ def seed_course_curriculum_materials():
     materials in the same run. Idempotent, never blocks startup.
 
     Assumes _sync_bundled_materials() already ran this start, so every
-    filename curriculum_seed.py references is already on disk."""
+    filename seeds/curriculum.py references is already on disk."""
     try:
-        from curriculum_seed import CURRICULUM
+        from seeds.curriculum import CURRICULUM
     except Exception as exc:
         app.logger.warning('Course curriculum material seed skipped (import): %s', exc)
         return
@@ -7150,7 +7079,7 @@ with app.app_context():
         db.session.rollback()
         app.logger.exception('Member Club setup failed')
     # Safe column migrations (SQLite doesn't support ALTER TABLE ADD IF NOT EXISTS)
-    from sqlalchemy import text, inspect as sa_inspect
+    from sqlalchemy import inspect as sa_inspect
     try:
         insp = sa_inspect(db.engine)
         existing = {c['name'] for c in insp.get_columns('enrollments')}

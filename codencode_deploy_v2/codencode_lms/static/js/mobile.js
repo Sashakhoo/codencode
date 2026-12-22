@@ -31,14 +31,14 @@
   new MutationObserver(later).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
   document.addEventListener('DOMContentLoaded', run);
 
-  // Admin: on a phone the chosen student or teacher shows below the list, so bring it into view.
-  const phone = () => matchMedia('(max-width: 640px)').matches;
+  // Admin: below 1180px the chosen student or teacher shows under the list, so bring it into view.
+  const stacked = () => matchMedia('(max-width: 1180px)').matches;
   for (const [fn, box] of [['selectStudent', 'student-detail'], ['showTeacherDetail', 'teacher-detail']]) {
     const original = window[fn];
     if (typeof original !== 'function') continue;
     window[fn] = function (...args) {
       const result = original.apply(this, args);
-      if (phone()) Promise.resolve(result).then(() => document.getElementById(box)?.scrollIntoView({behavior: 'smooth', block: 'start'}));
+      if (stacked()) Promise.resolve(result).then(() => setTimeout(() => document.getElementById(box)?.scrollIntoView({behavior: 'smooth', block: 'start'}), 250));   // let the details draw first
       return result;
     };
   }

@@ -7,7 +7,7 @@ Seed the Learn UI (lesson viewer + practice) from the two workshop decks.
 - Pulls a one-line "key point" per slide for the transcript panel.
 - Seeds two required drills matching the practice screen.
 
-Run once:  python3 seed_learn_content.py
+Run once:  python3 tools/seed_learn_content.py
 Idempotent: re-running refreshes slides/keypoints, keeps progress/attempts.
 """
 import os, re, json, textwrap
@@ -15,7 +15,11 @@ from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.util import Emu
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# Run from the LMS folder so app.py, uploads/ and the database are found.
+LMS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(LMS_DIR)
+import sys
+sys.path.insert(0, LMS_DIR)
 from app import app, db
 from models import (Course, Material, LessonSlide, Quiz, QuizQuestion,
                     QuizChoice, User, Enrollment)

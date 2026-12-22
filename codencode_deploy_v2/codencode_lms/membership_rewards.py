@@ -26,7 +26,7 @@ from membership import _audit, _bad, _digits, _norm
 from models import (db, to_myt, User, Course, Enrollment, Certificate, Membership, MembershipSetting, MembershipTier,
                     RewardRule, RewardTransaction, ReferralCode, Referral, MemberOffer, Redemption,
                     WorkshopAttendee, WorkshopRun)
-from reward_seed import REWARDS
+from seeds.rewards import REWARDS
 
 # enrolment and completion are found automatically; event and achievement are
 # awarded by an admin; referral is paid when an admin approves one.

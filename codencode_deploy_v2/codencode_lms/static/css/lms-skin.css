@@ -249,11 +249,9 @@ body::after { display: none !important; }
 
 /* ---- 6. Cards + stat tiles ------------------------------- */
 .card,
-.material-card,
 .video-card,
 .assignment-card,
 .announcement-card,
-.grade-table-wrap,
 .table-wrap,
 .modal-box {
   background: #ffffff !important;
@@ -266,7 +264,6 @@ body::after { display: none !important; }
 
 /* Feeds/lists that live INSIDE a .card — keep them flat, no nested card */
 .activity-feed,
-.course-progress-card,
 .submission-detail,
 .file-list {
   background: transparent !important;
@@ -317,10 +314,7 @@ body::after { display: none !important; }
 
 /* ---- 7. Buttons ----------------------------------------- */
 .btn,
-.btn-action,
-.btn-dl,
-.btn-open,
-.btn-preview {
+.btn-action {
   min-height: 38px;
   border-radius: 12px;
   font-family: var(--font-m);
@@ -337,25 +331,19 @@ body::after { display: none !important; }
   padding: 9px 15px;
   transition: all .15s;
 }
-.btn-primary,
-.btn-open {
+.btn-primary {
   background: var(--cyan);
   color: #ffffff;
   box-shadow: 0 12px 22px rgba(15, 157, 88, .18);
 }
-.btn-primary:hover,
-.btn-open:hover { background: var(--green3); }
+.btn-primary:hover { background: var(--green3); }
 .btn-secondary,
-.btn-preview,
-.btn-dl,
 .btn-action {
   background: #f5fbf8;
   border: 1px solid var(--border2);
   color: var(--text);
 }
 .btn-secondary:hover,
-.btn-preview:hover,
-.btn-dl:hover,
 .btn-action:hover { background: var(--green-dim); border-color: var(--cyan); color: var(--green3); }
 .btn-danger { background: var(--red-dim); border: 1px solid rgba(192, 57, 43, .3); color: var(--red); }
 .btn-login {
@@ -461,8 +449,6 @@ body::after { display: none !important; }
 .login-header { text-align: center; }
 .login-logo { justify-content: center; margin-bottom: 16px; }
 .login-title { font-family: var(--font-d); font-weight: 800; }
-.login-sub { font-family: var(--font-c); color: var(--text-muted); }
-.logo-text { font-family: var(--font-d); font-weight: 800; }
 
 /* ---- 13. Misc component polish ------------------------ */
 .toast {
@@ -485,44 +471,6 @@ body::after { display: none !important; }
 .login-logo img { max-width: 170px; }
 @media (max-width: 1024px) { .brand-img { height: 20px; } }
 
-/* ---- 13c. Material preview modal -------------------- */
-.material-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.material-preview-box {
-  width: min(960px, 94vw) !important;
-  max-width: 960px !important;
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  padding: 18px !important;
-}
-.material-preview-body {
-  flex: 1;
-  min-height: 0;
-  margin-top: 14px;
-  overflow: auto;
-  border-radius: 12px;
-  background: #f6f8f7;
-  border: 1px solid var(--border);
-}
-.material-preview-body iframe {
-  width: 100%;
-  height: 74vh;
-  border: 0;
-  display: block;
-  background: #fff;
-}
-.material-preview-body img { display: block; margin: 0 auto; padding: 16px; }
-.preview-text {
-  margin: 0;
-  padding: 18px 20px;
-  font-family: var(--font-c);
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 /* ---- 14. Mobile ------------------------------------- */
 @media (max-width: 1024px) {
   #app.visible { padding: 0; gap: 0; }
@@ -540,5 +488,4 @@ body::after { display: none !important; }
   .stat-cell::after { height: 0; }
   .stat-val { font-size: 26px; }
   .grid-2, .grid-3 { grid-template-columns: 1fr !important; }
-  .material-actions { flex-wrap: wrap; }
 }
