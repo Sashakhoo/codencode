@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160">
+  <rect width="320" height="160" fill="#E3EFE8"/>
+  <circle cx="282" cy="18" r="52" fill="#D2E6DA"/>
+  <circle cx="30" cy="150" r="38" fill="#D2E6DA"/>
+  <path d="M52 38l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#D4BC89"/>
+  <path d="M276 66l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#A98545"/>
+  <!-- laptop -->
+  <rect x="93" y="30" width="134" height="88" rx="9" fill="#08271D"/>
+  <rect x="101" y="38" width="118" height="72" rx="4" fill="#12402F"/>
+  <circle cx="108" cy="45" r="2" fill="#E07A5F"/><circle cx="115" cy="45" r="2" fill="#D4BC89"/><circle cx="122" cy="45" r="2" fill="#1FB5A0"/>
+  <rect x="109" y="54" width="28" height="5" rx="2.5" fill="#1FB5A0"/><rect x="141" y="54" width="42" height="5" rx="2.5" fill="#D4BC89"/>
+  <rect x="117" y="65" width="48" height="5" rx="2.5" fill="#F7F4EC" opacity=".85"/><rect x="169" y="65" width="26" height="5" rx="2.5" fill="#1FB5A0"/>
+  <rect x="117" y="76" width="22" height="5" rx="2.5" fill="#D4BC89"/><rect x="143" y="76" width="50" height="5" rx="2.5" fill="#F7F4EC" opacity=".85"/>
+  <rect x="109" y="87" width="38" height="5" rx="2.5" fill="#1FB5A0"/>
+  <rect x="109" y="98" width="16" height="5" rx="2.5" fill="#D4BC89"/><rect x="129" y="96" width="3" height="9" rx="1" fill="#F7F4EC"/>
+  <path d="M78 118h164l14 15H64z" fill="#C9BFA6"/>
+  <rect x="64" y="131" width="192" height="5" rx="2.5" fill="#A98545"/>
+  <rect x="142" y="120" width="36" height="4" rx="2" fill="#A98545"/>
+  <!-- plant -->
+  <path d="M266 104c-14-6-18-22-12-34 10 6 14 20 12 34z" fill="#1F6B52"/>
+  <path d="M270 104c4-16 16-24 28-22-2 12-14 22-28 22z" fill="#2E8A69"/>
+  <path d="M268 104c-2-14 2-30 8-38 6 10 4 28-8 38z" fill="#12402F"/>
+  <path d="M254 102h30l-4 30h-22z" fill="#D4BC89"/>
+  <rect x="252" y="100" width="34" height="7" rx="3" fill="#A98545"/>
+</svg>
