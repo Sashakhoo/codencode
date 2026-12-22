@@ -1793,6 +1793,12 @@ def serve_submission(filename):
 # ─────────────────────────────────────────────
 # DASHBOARD stats
 # ─────────────────────────────────────────────
+def _avg_percent(graded):
+    """Average mark as a percentage: 18/20 and 45/50 average to 90%, whatever each assignment is out of."""
+    pcts = [100 * s.score / (s.assignment.max_points or 100) for s in graded]
+    return round(sum(pcts) / len(pcts), 1) if pcts else None
+
+
 @app.route('/api/courses/<int:cid>/dashboard')
 @login_required
 def api_dashboard(cid):
@@ -1813,7 +1819,7 @@ def api_dashboard(cid):
             Assignment.course_id == cid,
             Submission.student_id == current_user.id).all()
         graded  = [s for s in subs if s.score is not None]
-        avg     = round(sum(s.score for s in graded) / len(graded), 1) if graded else None
+        avg     = _avg_percent(graded)
         pending = total_assignments - len(subs)
 
         # Build recent activity feed
@@ -1871,7 +1877,7 @@ def api_dashboard(cid):
                 Assignment.course_id == cid,
                 Submission.student_id == s.id).all()
             graded = [x for x in subs if x.score is not None]
-            avg    = round(sum(x.score for x in graded) / len(graded), 1) if graded else None
+            avg    = _avg_percent(graded)
             pct    = round((watched / visible_total_recordings * 100)) if visible_total_recordings else 0
             student_progress.append({
                 'id': s.id, 'name': s.name, 'email': s.email,
@@ -4076,8 +4082,11 @@ def api_get_timetable(cid):
 def api_save_timetable_session(cid):
     if current_user.role not in ('teacher', 'admin'):
         return jsonify({'error': 'Teachers only'}), 403
-    data    = request.get_json()
-    week    = int(data.get('week'))
+    data    = request.get_json(silent=True) or {}
+    try:
+        week = int(data.get('week'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'A week number is required'}), 400
     cohort_id = data.get('cohort_id') or None
     snum    = data.get('session_num')
     topic   = (data.get('topic')   or '').strip()
@@ -5401,8 +5410,11 @@ def submit_workshop_feedback(token):
 # S5+T2 — Quizzes
 # ─────────────────────────────────────────────
 def _quiz_unlocked_for_student(quiz):
-    """A quiz tied to a week (Quiz.session) only opens once the student
-    reaches that week - same rule as lessons and materials."""
+    """Students only get published quizzes, and a quiz tied to a week
+    (Quiz.session) only opens once the student reaches that week - same rule
+    as lessons and materials."""
+    if not quiz.is_published:
+        return False
     return not quiz.session or quiz.session <= _student_week(quiz.course_id)
 
 
@@ -5921,21 +5933,24 @@ def api_lms_outline(cid):
     course, mats = _visible_materials(cid)
     sid = current_user.id if current_user.role == 'student' else None
 
-    # required drills for this course, indexed by the lesson they gate
-    drills = Quiz.query.filter_by(course_id=cid, is_required=True).all()
+    # Every quiz for this course. A required drill sits under the lesson it
+    # gates; any other quiz (e.g. one a teacher made on the Quizzes page) is
+    # listed in its week, so students can always find and take it.
+    drills = Quiz.query.filter_by(course_id=cid).order_by(Quiz.session, Quiz.id).all()
     if current_user.role == 'student':
         drills = [q for q in drills if q.is_published and _quiz_unlocked_for_student(q)]
     drills_by_mat = {}
     loose_drills = []
     for q in drills:
         (drills_by_mat.setdefault(q.gates_material_id, []).append(q)
-         if q.gates_material_id else loose_drills.append(q))
+         if q.is_required and q.gates_material_id else loose_drills.append(q))
 
     def drill_item(q):
         st = _drill_state(q.id) if sid else {'attempted': False, 'passed': False}
         return {
             'type': 'drill', 'id': q.id, 'title': q.title,
             'sub': q.description or '', 'session': q.session or 0,
+            'required': bool(q.is_required),
             'icon': 'fa-flag-checkered',
             'passed': st['passed'], 'attempted': st['attempted'],
             'best_score': st.get('best_score'),

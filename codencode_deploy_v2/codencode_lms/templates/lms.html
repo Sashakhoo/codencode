@@ -3517,7 +3517,22 @@ async function loadTeacherVideos() {
         </div>`).join('');
 }
 
+// The week pickers on the teacher forms follow the course's own number of
+// sessions (a 14-session course needs Sessions 1-14, not a fixed 1-6).
+function fillSessionOptions() {
+  const course = (STATE.courses || []).find(c => c.id === STATE.courseId);
+  const n = Math.max(1, (course && course.total_sessions) || 6);
+  document.querySelectorAll('#view-t-materials [name="session"], #view-t-assignments [name="session"]').forEach(sel => {
+    const keep = sel.value;
+    const general = sel.querySelector('option[value="0"]');
+    sel.innerHTML = (general ? general.outerHTML : '') +
+      Array.from({length: n}, (_, i) => `<option value="${i + 1}">${T('tfo.sN', {n: i + 1})}</option>`).join('');
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : String(Math.min(n, course && course.current_session || 1));
+  });
+}
+
 async function loadTeacherMaterials() {
+  fillSessionOptions();
   const mats = await GET(`/api/courses/${STATE.courseId}/materials`);
   const list = document.getElementById('t-materials-list');
   if (!list) return;
@@ -3547,6 +3562,7 @@ async function loadTeacherMaterials() {
 }
 
 async function loadTeacherAssignments() {
+  fillSessionOptions();
   const asgns = await GET(`/api/courses/${STATE.courseId}/assignments`);
   const list = document.getElementById('t-assignments-list');
   if (!list) return;
@@ -3668,7 +3684,7 @@ async function loadStudents() {
         ${T('tr.submitted', {n: s.submissions, t: s.total_assignments})}
       </td>
       <td><span style="color:${s.avg_grade>=80?'var(--green)':s.avg_grade>=60?'var(--cyan)':'var(--orange)'};font-weight:700">
-        ${s.avg_grade ?? '�'}
+        ${s.avg_grade != null ? s.avg_grade + '%' : '—'}
       </span></td>
       <td style="min-width:100px">${progressBar(s.progress_pct, s.progress_pct>=80?'green':s.progress_pct>=50?'':'orange')}</td>
       <td style="min-width:130px">
@@ -4972,7 +4988,7 @@ const I18N = {
     // learn / quiz focus mode
     'lrn.home':'Home', 'lrn.lesson':'Lesson', 'lrn.pickCourse':'Pick a course from the dashboard first.',
     'lrn.general':'General resources', 'lrn.session':'Session {n}', 'lrn.items':'{n} items',
-    'lrn.lessonKicker':'Lesson', 'lrn.passed':'passed', 'lrn.requiredQuiz':'required quiz',
+    'lrn.lessonKicker':'Lesson', 'lrn.passed':'passed', 'lrn.requiredQuiz':'required quiz', 'lrn.quiz':'quiz',
     'lrn.noLessons':'No lessons published for your current session yet.',
     'lrn.loading':'Loading…', 'lrn.couldNotOpenLesson':'Could not open this lesson.', 'lrn.allSessions':'All sessions',
     'lrn.scopeGeneral':'general', 'lrn.scopeSession':'session {n}', 'lrn.crumbLesson':'lesson',
@@ -4986,7 +5002,7 @@ const I18N = {
     'lrn.fullDeck':'Full slide deck', 'lrn.download':'Download', 'lrn.review':'Review', 'lrn.start':'Start',
     'lrn.courseDiscussion':'Course discussion', 'lrn.open':'Open', 'lrn.slideCount':'slide {i} of {n}',
     'lrn.noQuiz':'No quiz for your current session yet.', 'lrn.couldNotOpenQuiz':'Could not open this quiz.', 'lrn.noQuestion':'This quiz has no question yet.',
-    'lrn.quizEyebrow':'required quiz · {title}', 'lrn.progOf':'{i} of {n}',
+    'lrn.quizEyebrow':'required quiz · {title}', 'lrn.quizEyebrowOpt':'quiz · {title}', 'lrn.progOf':'{i} of {n}',
     'lrn.correct':'Correct — quiz passed.', 'lrn.notQuite':'Not quite — the right answer is highlighted.',
     'lrn.submitAnswer':'Submit answer', 'lrn.nextQuiz':'Next quiz', 'lrn.backToLesson':'Back to lesson', 'lrn.skip':'Skip for now', 'lrn.couldNotSubmit':'Could not submit',
     'lrn.quizQno':'Question {i} of {n}', 'lrn.quizCount':'{a} of {n} answered', 'lrn.quizSubmit':'Submit quiz', 'lrn.quizUnanswered':'You have {n} unanswered question(s). Submit anyway? You cannot change answers after submission.',
@@ -5096,7 +5112,7 @@ const I18N = {
     'tfu.recDriveHint':'Paste a shared Drive folder or recording link.',
     'tfu.dropFile':'Drop file or click to browse',
     'tfu.fileTypesHint':'PDF, PY, IPYNB, ZIP, CSV, HTML — max 100MB',
-    'tfo.s1':'Session 1',
+    'tfo.s1':'Session 1', 'tfo.sN':'Session {n}',
     'tfo.s2':'Session 2',
     'tfo.s3':'Session 3',
     'tfo.s4':'Session 4',
@@ -5130,13 +5146,13 @@ const I18N = {
     'tj.uploaded':'Uploaded',
     'tj.classPrefix':'Class: {name} - ',
     'tj.wholeCoursePrefix':'Whole course - ',
-    'tj.passed':'Passed! Well done!',
-    'tj.notPassed':'Not passed. Keep practicing!',
+
+
     'tj.selectCourseStudent':'Select a course and student first',
     'tj.usesCourseTitle':'Uses the selected course title for every day',
     'tj.newTiming':'New timing',
     'ph.feedback':'Feedback...',
-    'ph.yourAnswer':'Your answer...',
+
     'ph.writeReply':'Write a reply...',
     'ph.dropFile':'Drop your file or click to browse',
     'day.Monday':'Monday',
@@ -5412,7 +5428,7 @@ const I18N = {
     // learn / quiz focus mode
     'lrn.home':'首页', 'lrn.lesson':'课程', 'lrn.pickCourse':'请先从面板中选择一门课程。',
     'lrn.general':'通用资源', 'lrn.session':'第 {n} 节', 'lrn.items':'{n} 项',
-    'lrn.lessonKicker':'课程', 'lrn.passed':'已通过', 'lrn.requiredQuiz':'必做测验',
+    'lrn.lessonKicker':'课程', 'lrn.passed':'已通过', 'lrn.requiredQuiz':'必做测验', 'lrn.quiz':'测验',
     'lrn.noLessons':'当前课节暂无已发布的课程。',
     'lrn.loading':'加载中…', 'lrn.couldNotOpenLesson':'无法打开此课程。', 'lrn.allSessions':'所有课节',
     'lrn.scopeGeneral':'通用', 'lrn.scopeSession':'第 {n} 节', 'lrn.crumbLesson':'课程',
@@ -5426,7 +5442,7 @@ const I18N = {
     'lrn.fullDeck':'完整幻灯片', 'lrn.download':'下载', 'lrn.review':'回顾', 'lrn.start':'开始',
     'lrn.courseDiscussion':'课程讨论', 'lrn.open':'打开', 'lrn.slideCount':'第 {i} / {n} 张',
     'lrn.noQuiz':'当前课节暂无测验。', 'lrn.couldNotOpenQuiz':'无法打开此测验。', 'lrn.noQuestion':'此测验暂无题目。',
-    'lrn.quizEyebrow':'必做测验 · {title}', 'lrn.progOf':'第 {i} / {n}',
+    'lrn.quizEyebrow':'必做测验 · {title}', 'lrn.quizEyebrowOpt':'测验 · {title}', 'lrn.progOf':'第 {i} / {n}',
     'lrn.correct':'回答正确 —— 测验通过。', 'lrn.notQuite':'不对 —— 正确答案已高亮。',
     'lrn.submitAnswer':'提交答案', 'lrn.nextQuiz':'下一个测验', 'lrn.backToLesson':'返回课程', 'lrn.skip':'暂时跳过', 'lrn.couldNotSubmit':'无法提交',
     'lrn.quizQno':'第 {i} 题，共 {n} 题', 'lrn.quizCount':'已答 {a} / {n}', 'lrn.quizSubmit':'提交测验', 'lrn.quizUnanswered':'还有 {n} 题未作答。仍要提交吗？提交后将无法修改答案。',
@@ -5536,7 +5552,7 @@ const I18N = {
     'tfu.recDriveHint':'粘贴共享的 Drive 文件夹或录像链接。',
     'tfu.dropFile':'拖入文件或点击浏览',
     'tfu.fileTypesHint':'PDF、PY、IPYNB、ZIP、CSV、HTML —— 最大 100MB',
-    'tfo.s1':'第 1 节',
+    'tfo.s1':'第 1 节', 'tfo.sN':'第 {n} 节',
     'tfo.s2':'第 2 节',
     'tfo.s3':'第 3 节',
     'tfo.s4':'第 4 节',
@@ -5570,13 +5586,13 @@ const I18N = {
     'tj.uploaded':'已上传',
     'tj.classPrefix':'班级：{name} - ',
     'tj.wholeCoursePrefix':'整门课程 - ',
-    'tj.passed':'通过了！做得好！',
-    'tj.notPassed':'未通过，继续练习！',
+
+
     'tj.selectCourseStudent':'请先选择课程和学生',
     'tj.usesCourseTitle':'每天使用所选课程的标题',
     'tj.newTiming':'新时段',
     'ph.feedback':'评语……',
-    'ph.yourAnswer':'你的答案……',
+
     'ph.writeReply':'写下回复……',
     'ph.dropFile':'拖入文件或点击浏览',
     'day.Monday':'星期一',
@@ -5852,7 +5868,7 @@ const I18N = {
     // learn / quiz focus mode
     'lrn.home':'Utama', 'lrn.lesson':'Pelajaran', 'lrn.pickCourse':'Pilih kursus dari papan pemuka dahulu.',
     'lrn.general':'Sumber umum', 'lrn.session':'Sesi {n}', 'lrn.items':'{n} item',
-    'lrn.lessonKicker':'Pelajaran', 'lrn.passed':'lulus', 'lrn.requiredQuiz':'kuiz wajib',
+    'lrn.lessonKicker':'Pelajaran', 'lrn.passed':'lulus', 'lrn.requiredQuiz':'kuiz wajib', 'lrn.quiz':'kuiz',
     'lrn.noLessons':'Tiada pelajaran diterbitkan untuk sesi semasa anda lagi.',
     'lrn.loading':'Memuatkan…', 'lrn.couldNotOpenLesson':'Tidak dapat membuka pelajaran ini.', 'lrn.allSessions':'Semua sesi',
     'lrn.scopeGeneral':'umum', 'lrn.scopeSession':'sesi {n}', 'lrn.crumbLesson':'pelajaran',
@@ -5866,7 +5882,7 @@ const I18N = {
     'lrn.fullDeck':'Set slaid penuh', 'lrn.download':'Muat Turun', 'lrn.review':'Semak', 'lrn.start':'Mula',
     'lrn.courseDiscussion':'Perbincangan kursus', 'lrn.open':'Buka', 'lrn.slideCount':'slaid {i} daripada {n}',
     'lrn.noQuiz':'Tiada kuiz untuk sesi semasa anda lagi.', 'lrn.couldNotOpenQuiz':'Tidak dapat membuka kuiz ini.', 'lrn.noQuestion':'Kuiz ini belum ada soalan.',
-    'lrn.quizEyebrow':'kuiz wajib · {title}', 'lrn.progOf':'{i} daripada {n}',
+    'lrn.quizEyebrow':'kuiz wajib · {title}', 'lrn.quizEyebrowOpt':'kuiz · {title}', 'lrn.progOf':'{i} daripada {n}',
     'lrn.correct':'Betul — kuiz lulus.', 'lrn.notQuite':'Belum tepat — jawapan betul diserlahkan.',
     'lrn.submitAnswer':'Hantar jawapan', 'lrn.nextQuiz':'Kuiz seterusnya', 'lrn.backToLesson':'Kembali ke pelajaran', 'lrn.skip':'Langkau dahulu', 'lrn.couldNotSubmit':'Tidak dapat menghantar',
     'lrn.quizQno':'Soalan {i} daripada {n}', 'lrn.quizCount':'{a} daripada {n} dijawab', 'lrn.quizSubmit':'Hantar kuiz', 'lrn.quizUnanswered':'Anda ada {n} soalan belum dijawab. Hantar juga? Anda tidak boleh ubah jawapan selepas menghantar.',
@@ -5976,7 +5992,7 @@ const I18N = {
     'tfu.recDriveHint':'Tampal folder Drive kongsi atau pautan rakaman.',
     'tfu.dropFile':'Lepaskan fail atau klik untuk semak',
     'tfu.fileTypesHint':'PDF, PY, IPYNB, ZIP, CSV, HTML — maks 100MB',
-    'tfo.s1':'Sesi 1',
+    'tfo.s1':'Sesi 1', 'tfo.sN':'Sesi {n}',
     'tfo.s2':'Sesi 2',
     'tfo.s3':'Sesi 3',
     'tfo.s4':'Sesi 4',
@@ -6010,13 +6026,13 @@ const I18N = {
     'tj.uploaded':'Dimuat naik',
     'tj.classPrefix':'Kelas: {name} - ',
     'tj.wholeCoursePrefix':'Seluruh kursus - ',
-    'tj.passed':'Lulus! Syabas!',
-    'tj.notPassed':'Tidak lulus. Teruskan berlatih!',
+
+
     'tj.selectCourseStudent':'Pilih kursus dan pelajar dahulu',
     'tj.usesCourseTitle':'Menggunakan tajuk kursus terpilih untuk setiap hari',
     'tj.newTiming':'Waktu baharu',
     'ph.feedback':'Maklum balas...',
-    'ph.yourAnswer':'Jawapan anda...',
+
     'ph.writeReply':'Tulis balasan...',
     'ph.dropFile':'Lepaskan fail anda atau klik untuk semak',
     'day.Monday':'Isnin',
@@ -6327,132 +6343,13 @@ document.addEventListener('click', e => {
 // ══════════════════════════════════════════════════════
 
 // ══════════════════════════════════════════════════════
-//  S5/T2 — Quizzes (Student)
+//  Page loaders (students take quizzes in Learn → Quiz)
 // ══════════════════════════════════════════════════════
-
-let _activeQuiz = null;
-let _quizAnswers = {};
 
 VIEW_LOADERS['t-quizzes'] = loadTeacherQuizzes;
 VIEW_LOADERS['discussion'] = loadDiscussion;
 VIEW_LOADERS['t-discussion'] = loadTeacherDiscussion;
 VIEW_LOADERS['certificates'] = loadCertificates;
-
-async function loadQuizzes() {
-  if (!STATE.courseId) return;
-  const container = document.getElementById('quiz-list-container');
-  try {
-    const quizzes = await GET(`/api/courses/${STATE.courseId}/quizzes`);
-    const arr = Array.isArray(quizzes) ? quizzes : [];
-    if (arr.length === 0) {
-      container.innerHTML = `<div style="color:var(--muted);font-family:var(--font-m);font-size:12px;padding:32px;text-align:center">${T('x.noQuizzesAvail')}</div>`;
-      return;
-    }
-    container.innerHTML = arr.map(q => {
-      const attLeft = q.attempts_remaining !== undefined ? q.attempts_remaining : q.max_attempts;
-      const badge = q.best_passed === true ? `<span style="background:var(--green-dim);color:var(--green);border:1px solid var(--green3);font-family:var(--font-c);font-size:9px;padding:2px 8px;letter-spacing:0.08em">PASSED</span>` :
-                    q.best_passed === false ? `<span style="background:var(--red-dim);color:var(--red);border:1px solid rgba(255,92,92,0.4);font-family:var(--font-c);font-size:9px;padding:2px 8px;letter-spacing:0.08em">FAILED</span>` : '';
-      return `<div class="card" style="margin-bottom:12px">
-        <div style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-          <div>
-            <div style="font-family:var(--font-d);font-size:15px;font-weight:700;margin-bottom:4px">${q.title} ${badge}</div>
-            <div style="font-family:var(--font-c);font-size:10px;color:var(--muted)">
-              ${q.session ? 'Session ' + q.session + ' · ' : ''}
-              Pass: ${q.pass_score}% ·
-              ${q.time_limit_mins ? q.time_limit_mins + ' min · ' : ''}
-              ${attLeft > 0 ? T('x.attemptsLeft', {n: attLeft}) : `<span style="color:var(--red)">${T('x.noAttemptsLeft')}</span>`}
-              ${q.best_score !== null && q.best_score !== undefined ? ` · Best: ${q.best_score}%` : ''}
-            </div>
-          </div>
-          ${attLeft > 0 ? `<button class="btn-action" onclick="startQuiz(${q.id})"><i class="fas fa-play"></i> Take Quiz</button>` : ''}
-        </div>
-      </div>`;
-    }).join('');
-  } catch(e) {
-    container.innerHTML = `<div style="color:var(--red);font-family:var(--font-m);font-size:12px;padding:32px;text-align:center">${T('x.failLoadQuizzes')}</div>`;
-  }
-}
-
-async function startQuiz(qid) {
-  try {
-    const data = await GET(`/api/quizzes/${qid}`);
-    _activeQuiz = data;
-    _quizAnswers = {};
-    renderQuizAttempt(data);
-  } catch(e) {
-    showToast(e.message, true);
-  }
-}
-
-function renderQuizAttempt(quiz) {
-  const listEl = document.getElementById('quiz-list-container');
-  const attemptEl = document.getElementById('quiz-attempt-view');
-  listEl.style.display = 'none';
-  attemptEl.style.display = 'block';
-
-  const qs = (quiz.questions || []).map((q, i) => `
-    <div style="border:1px solid var(--border);padding:16px 20px;margin-bottom:12px;background:var(--surface)">
-      <div style="font-family:var(--font-d);font-size:13px;font-weight:600;margin-bottom:12px">${i+1}. ${q.question_text} <span style="font-family:var(--font-c);font-size:10px;color:var(--muted)">(${q.points} pt${q.points!==1?'s':''})</span></div>
-      ${q.question_type === 'mcq' ? (q.choices||[]).map(c => `
-        <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;border:1px solid var(--border);margin-bottom:6px;transition:all 0.15s" id="choice-label-${c.id}" onmouseover="this.style.background='var(--cyan-glow)'" onmouseout="if(!this.querySelector('input').checked)this.style.background=''">
-          <input type="radio" name="q-${q.id}" value="${c.id}" style="accent-color:var(--cyan)" onchange="_quizAnswers[${q.id}]=${c.id};document.querySelectorAll('[name=q-${q.id}]').forEach(r=>{r.closest('label').style.background=r.checked?'var(--cyan-dim)':''})">
-          <span style="font-family:var(--font-m);font-size:12px">${c.choice_text}</span>
-        </label>`).join('') :
-        `<textarea class="feedback-input" rows="2" placeholder="${T('ph.yourAnswer')}" oninput="_quizAnswers[${q.id}]=this.value"></textarea>`
-      }
-    </div>`).join('');
-
-  attemptEl.innerHTML = `
-    <div class="page-header" style="margin-bottom:16px">
-      <div class="page-title">${quiz.title}</div>
-      <div class="page-sub">// ${quiz.question_count || (quiz.questions||[]).length} questions · Pass: ${quiz.pass_score}%</div>
-    </div>
-    ${qs}
-    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:16px">
-      <button class="btn-action red" onclick="cancelQuiz()">Cancel</button>
-      <button class="btn-action" onclick="submitQuiz(${quiz.id})"><i class="fas fa-paper-plane"></i> Submit Quiz</button>
-    </div>`;
-}
-
-function cancelQuiz() {
-  document.getElementById('quiz-list-container').style.display = '';
-  document.getElementById('quiz-attempt-view').style.display = 'none';
-  _activeQuiz = null;
-  _quizAnswers = {};
-}
-
-async function submitQuiz(qid) {
-  if (!confirm(T('confirm.submitQuiz'))) return;
-  try {
-    const data = await POST(`/api/quizzes/${qid}/attempt`, { submit: true, answers: _quizAnswers });
-    renderQuizResult(data);
-  } catch(e) {
-    showToast(e.message, true);
-  }
-}
-
-function renderQuizResult(data) {
-  const attemptEl = document.getElementById('quiz-attempt-view');
-  const passed = data.passed;
-  const answerRows = (data.answers || []).map(a => `
-    <div style="border:1px solid ${a.is_correct ? 'var(--green3)' : 'rgba(255,92,92,0.4)'};padding:12px 16px;margin-bottom:8px;background:${a.is_correct ? 'var(--green-dim)' : 'var(--red-dim)'}">
-      <div style="font-family:var(--font-d);font-size:12px;font-weight:600;margin-bottom:4px">
-        ${a.is_correct ? '<i class="fas fa-check" style="color:var(--green)"></i>' : '<i class="fas fa-times" style="color:var(--red)"></i>'}
-        ${a.question_text || ''}
-      </div>
-      ${a.explanation ? `<div style="font-family:var(--font-m);font-size:11px;color:var(--muted);margin-top:4px"><i class="fas fa-lightbulb" style="color:var(--gold)"></i> ${a.explanation}</div>` : ''}
-    </div>`).join('');
-
-  attemptEl.innerHTML = `
-    <div style="text-align:center;padding:32px 20px;border:1px solid ${passed ? 'var(--green3)' : 'rgba(255,92,92,0.4)'};background:${passed ? 'var(--green-dim)' : 'var(--red-dim)'};margin-bottom:24px">
-      <div style="font-size:48px;margin-bottom:8px">${passed ? '🎉' : '📚'}</div>
-      <div style="font-family:var(--font-d);font-size:28px;font-weight:800;color:${passed ? 'var(--green)' : 'var(--red)'}">${data.score}%</div>
-      <div style="font-family:var(--font-d);font-size:16px;margin-top:4px">${passed ? T('tj.passed') : T('tj.notPassed')}</div>
-      <div style="font-family:var(--font-c);font-size:10px;color:var(--muted);margin-top:8px">${data.attempts_remaining} attempt(s) remaining</div>
-    </div>
-    <div>${answerRows}</div>
-    <button class="btn-action" style="margin-top:16px" onclick="cancelQuiz();loadQuizzes()"><i class="fas fa-arrow-left"></i> Back to Quizzes</button>`;
-}
 
 // ══════════════════════════════════════════════════════
 //  T2 — Quizzes (Teacher)
@@ -7186,7 +7083,7 @@ function renderOutline(o){
           <span class="lrn-tag ${it.passed?'ok':''}">
             <i class="fas ${it.passed?'fa-check':'fa-flag'}"></i>${it.attempted
               ? (it.passed?T('lrn.passed'):T('lrn.notPassedYet')) + (it.best_score!=null ? ' · '+Math.round(it.best_score)+'%' : '')
-              : T('lrn.requiredQuiz')}</span>
+              : T(it.required ? 'lrn.requiredQuiz' : 'lrn.quiz')}</span>
         </span></button>`;
     }).join('');
     return `<div class="lrn-sess"><div class="lrn-sess-head">${label}
@@ -7496,7 +7393,7 @@ async function renderDrill(qid){
         <div class="lrn-prog-track"><div class="lrn-prog-fill ${(idx+1)>=allDrills.length?'done':''}" style="width:${Math.round((idx+1)/Math.max(1,allDrills.length)*100)}%"></div></div>
         <div class="lrn-prog-label">${T('lrn.progOf',{i:idx+1,n:allDrills.length})}</div>
       </div>
-      <div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T('lrn.quizEyebrow',{title:esc(d.title)})}</div>
+      <div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T(d.is_required ? 'lrn.quizEyebrow' : 'lrn.quizEyebrowOpt',{title:esc(d.title)})}</div>
       <div class="lrn-drill-q">${esc(parsedQ.body)}</div>
       ${parsedSub.body ? `<div class="lrn-drill-sub">${esc(parsedSub.body)}</div>` : ''}
       ${parsedQ.code ? `<div class="lrn-code">${parsedQ.code}</div>` :
@@ -7523,7 +7420,7 @@ function renderFullQuiz(qid, d){
   const passMark = d.pass_score || 70;
   LRN.fq = { qid, d, answers: {} };
   const back = `<button class="lrn-back" onclick="LRN.curDrillId=null;switchView('learn')"><i class="fas fa-chevron-left"></i> ${T('lrn.backToLesson')}</button>`;
-  const eyebrow = `<div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T('lrn.quizEyebrow',{title:esc(d.title)})}</div>`;
+  const eyebrow = `<div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T(d.is_required ? 'lrn.quizEyebrow' : 'lrn.quizEyebrowOpt',{title:esc(d.title)})}</div>`;
 
   if (st.attempted && !LRN.fqRetake) {
     const best = Math.round(st.best_score || 0);
@@ -7602,7 +7499,7 @@ function renderFullQuizResult(r){
   }).join('');
   stage.innerHTML = `<div class="lrn-quiz">
     <button class="lrn-back" onclick="LRN.curDrillId=null;switchView('learn')"><i class="fas fa-chevron-left"></i> ${T('lrn.backToLesson')}</button>
-    <div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T('lrn.quizEyebrow',{title:esc(d.title)})}</div>
+    <div class="lrn-drill-eyebrow"><i class="fas fa-flag-checkered"></i>${T(d.is_required ? 'lrn.quizEyebrow' : 'lrn.quizEyebrowOpt',{title:esc(d.title)})}</div>
     <div class="lrn-score ${r.passed?'pass':'fail'}">
       <div class="lrn-score-num">${Math.round(r.score)}%</div>
       <div class="lrn-score-sub">${T('lrn.quizCorrectOf',{c:right,n:res.length})} · ${T('lrn.quizPassMark',{p:d.pass_score||70})}</div>
