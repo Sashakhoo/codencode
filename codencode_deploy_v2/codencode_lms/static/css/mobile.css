@@ -1,0 +1,86 @@
+/* Phone layout for the student LMS and the admin pages. Desktop is unchanged. */
+.month-wd, .month-none { display: none; }
+
+/* Teacher picture placeholder (initials) — the class had no style, so it showed as a plain square. */
+.student-dot { display: flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; color: #fff; font-weight: 700; }
+
+@media (max-width: 640px) {
+  /* ── Tables become one card per row ── */
+  table.m-cards { min-width: 0 !important; width: 100% !important; border-collapse: separate; border-spacing: 0; }
+  table.m-cards thead { display: none; }
+  .table-wrap:has(> table.m-cards) { border: 0 !important; background: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+  table.m-cards tbody, table.m-cards tr, table.m-cards td { display: block; width: auto !important; min-width: 0 !important; max-width: none !important; }
+  table.m-cards tr { margin: 0 0 10px; padding: 4px 14px; border: 1px solid rgba(128, 128, 128, .22); border-radius: 14px; }
+  table.m-cards tr:last-child { margin-bottom: 0; }
+  table.m-cards td {
+    display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start; justify-items: end;
+    padding: 9px 0 !important; border: 0 !important; border-top: 1px solid rgba(128, 128, 128, .14) !important;
+    text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; height: auto !important;
+  }
+  table.m-cards td::before {
+    content: attr(data-label); grid-column: 1; grid-row: 1; justify-self: start; padding-top: 2px; text-align: left;
+    font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; text-transform: none; opacity: .65;
+  }
+  table.m-cards td > * { grid-column: 2; }
+  table.m-cards td[data-label=""] { grid-template-columns: minmax(0, 1fr); }
+  table.m-cards td[data-label=""] > * { grid-column: 1; }
+  table.m-cards td[data-label=""]::before, table.m-cards td.m-title::before { display: none; }
+  table.m-cards td.m-title { display: block; text-align: left !important; font-weight: 600; font-size: 15px; border-top: 0 !important; padding-top: 12px !important; }
+  table.m-cards td.m-num { display: none; }
+  table.m-cards td.m-title + td, table.m-cards td.m-num + td.m-title { border-top: 0 !important; }
+  table.m-cards tr.m-full { border: 0; padding: 0; }
+  table.m-cards tr.m-full td { display: block; justify-items: center; text-align: center !important; border: 0 !important; }
+  table.m-cards tr.m-full td > * { text-align: center; justify-self: center; }
+  table.m-cards tr.m-full td::before { display: none; }
+  table.m-cards td > * { max-width: 100%; text-align: right; }
+  table.m-cards td.m-title { justify-items: start; }
+  table.m-cards td.m-title > * { text-align: left; justify-self: start; }
+  table.m-cards td select, table.m-cards td input:not([type=checkbox]):not([type=radio]) { max-width: 60%; }
+
+  /* ── Easier to read and tap ── */
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }   /* stops phones zooming in */
+  #lang-en, #lang-zh, #lang-bm, .alang { min-width: 36px; min-height: 32px; font-size: 11px !important; }
+  .logout-btn { min-height: 38px; }
+  .topbar-actions { gap: 6px !important; min-width: 0; }
+  .topbar-actions .mock-avatar { display: none !important; }   /* sign-out is in the menu */
+  .alang-switch { padding: 2px !important; }
+  .topbar-left { min-width: 0; flex: 0 1 auto !important; }
+  .topbar-logo-img { width: 100px !important; height: auto !important; }
+  .page-label, .stat-lbl, .stat-label, .sidebar-label, .course-select-label, .footer-role, .role-badge-sidebar, .month-dow { font-size: 11px !important; }
+  .page-sub { font-size: 12px !important; }
+
+  /* ── No overlaps: headings with a note beside them wrap instead ── */
+  .card-title { flex-wrap: wrap !important; row-gap: 4px; height: auto !important; min-height: 0 !important; }
+  .card-title > span + span { display: block; margin: 4px 0 0 !important; flex-basis: 100%; }
+
+  /* ── Students and teachers: the list, then the chosen person below it ── */
+  #student-detail > .empty-state, #teacher-detail > .empty-state { display: none !important; }
+  #student-detail .card > div[style*="gap:14px"], #teacher-detail .card > div[style*="gap:14px"] { flex-wrap: wrap; row-gap: 12px; }
+  #student-detail .card > div[style*="gap:14px"] > :nth-child(2), #teacher-detail .card > div[style*="gap:14px"] > :nth-child(2) { flex: 1 1 calc(100% - 80px) !important; min-width: 0; }
+
+  /* ── Admin figures two to a row ── */
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .stats-grid .stat-card { padding: 14px !important; min-width: 0; }
+  .stats-grid .stat-value { font-size: 26px !important; }
+
+  /* ── Discussion: session filters scroll sideways in one row ── */
+  #disc-week-tabs, #t-disc-week-tabs { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  #disc-week-tabs::-webkit-scrollbar, #t-disc-week-tabs::-webkit-scrollbar { display: none; }
+  #disc-week-tabs > *, #t-disc-week-tabs > * { flex: none; min-height: 36px; }
+
+  /* ── Timetable: month buttons in one row, the month as a list of class days ── */
+  .month-cal-actions { flex-wrap: nowrap !important; }
+  .month-cal-actions > * { flex: 1 1 0; width: auto !important; min-width: 0; min-height: 40px; }
+  .month-grid { display: flex !important; flex-direction: column; gap: 8px !important; background: none !important; overflow: visible !important; }
+  .month-dow, .month-cell { display: none !important; }
+  .month-cell.has-ev:not(.muted) {
+    display: block !important; position: relative; min-height: 70px !important; padding: 12px 12px 6px 68px !important;
+    border: 1px solid var(--border, rgba(128, 128, 128, .22)); border-radius: 14px;
+  }
+  .month-cell.has-ev .month-wd { display: block; position: absolute; left: 10px; top: 12px; width: 46px; text-align: center; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
+  .month-cell.has-ev .month-day { position: absolute; left: 16px; top: 30px; width: 34px !important; height: 34px !important; margin: 0 !important; font-size: 15px !important; }
+  .month-cell.has-ev .month-event { margin-top: 0 !important; margin-bottom: 6px; }
+  .month-cell.has-ev .month-event-title { display: flex !important; gap: 6px; font-size: 13px !important; }
+  .month-cell.has-ev .month-event-time, .month-cell.has-ev .month-event-meta { font-size: 12px !important; }
+  .month-none { display: block; margin: 0; padding: 16px; text-align: center; opacity: .7; }
+}

@@ -1520,6 +1520,7 @@
   <link rel="stylesheet" href="/static/css/lms-learn.css?v=5" />
   <link rel="stylesheet" href="/static/css/membership.css?v=4" />
   <link rel="stylesheet" href="/static/css/portfolio.css?v=1" />
+  <link rel="stylesheet" href="/static/css/mobile.css?v=1" />
 </head>
 <body>
 
@@ -4365,10 +4366,13 @@ function renderMonthGrid(events, startMonth, containerId, opts = {}) {
       d.setDate(gridStart.getDate() + i);
       days.push(d);
     }
+    const dow = T('cal.dow').split(',');
+    let busy = false;      // any class this month; on phones only class days are listed
     const cells = days.map(d => {
       const key = localDateKey(d);
       const dayEvents = (byDate[key] || []).sort((a, z) => String(a.start_datetime).localeCompare(String(z.start_datetime)));
       const muted = d.getMonth() !== month.getMonth();
+      if (!muted && dayEvents.length) busy = true;
       const eventHtml = dayEvents.map(item => {
         const kind = eventKind(item);
         const students = Array.isArray(item.student_names) ? item.student_names.filter(Boolean) : [];
@@ -4388,16 +4392,16 @@ function renderMonthGrid(events, startMonth, containerId, opts = {}) {
           ${zoom}
         </div>`;
       }).join('');
-      return `<div class="month-cell ${muted ? 'muted' : ''} ${key === todayKey ? 'today' : ''}">
-        <div class="month-day">${d.getDate()}</div>${eventHtml}
+      return `<div class="month-cell ${muted ? 'muted' : ''} ${key === todayKey ? 'today' : ''} ${dayEvents.length ? 'has-ev' : ''}">
+        <div class="month-wd">${dow[(d.getDay() + 6) % 7]}</div><div class="month-day">${d.getDate()}</div>${eventHtml}
       </div>`;
     }).join('');
     return `<section class="month-block">
       <h2 class="month-heading">${monthLabel(month)}</h2>
       <div class="month-grid">
-        ${T('cal.dow').split(',').map(d => `<div class="month-dow">${d}</div>`).join('')}
+        ${dow.map(d => `<div class="month-dow">${d}</div>`).join('')}
         ${cells}
-      </div>
+      </div>${busy ? '' : `<p class="month-none">${T('cal.none')}</p>`}
     </section>`;
   }).join('');
 }
@@ -5033,7 +5037,7 @@ const I18N = {
     'tt.noUpcoming':'No upcoming sessions scheduled.', 'tt.noPast':'No past sessions yet.',
     'cert.none':'No certificates yet', 'cert.noneSub':'Complete your courses to earn certificates!',
     'cert.issued':'Issued: {date}', 'cert.download':'Download Certificate', 'cert.error':'Failed to load certificates.',
-    'cal.dow':'Mon,Tue,Wed,Thu,Fri,Sat,Sun', 'cal.joinZoom':'Join Zoom', 'cal.class':'Class',
+    'cal.dow':'Mon,Tue,Wed,Thu,Fri,Sat,Sun', 'cal.joinZoom':'Join Zoom', 'cal.class':'Class', 'cal.none':'No classes this month.',
     'cal.teacher':'Teacher: {name}', 'cal.students':'Students: {list}',
     // teacher
     't.hdr.dashboard.label':'Teacher Dashboard',
@@ -5473,7 +5477,7 @@ const I18N = {
     'tt.noUpcoming':'暂无排定的课程。', 'tt.noPast':'暂无已结束的课程。',
     'cert.none':'暂无证书', 'cert.noneSub':'完成课程即可获得证书！',
     'cert.issued':'颁发日期：{date}', 'cert.download':'下载证书', 'cert.error':'无法加载证书。',
-    'cal.dow':'一,二,三,四,五,六,日', 'cal.joinZoom':'加入 Zoom', 'cal.class':'课程',
+    'cal.dow':'一,二,三,四,五,六,日', 'cal.joinZoom':'加入 Zoom', 'cal.class':'课程', 'cal.none':'本月没有课程。',
     'cal.teacher':'教师：{name}', 'cal.students':'学生：{list}',
     // teacher
     't.hdr.dashboard.label':'教师面板',
@@ -5913,7 +5917,7 @@ const I18N = {
     'tt.noUpcoming':'Tiada sesi dijadualkan.', 'tt.noPast':'Tiada sesi lepas lagi.',
     'cert.none':'Tiada sijil lagi', 'cert.noneSub':'Lengkapkan kursus anda untuk memperoleh sijil!',
     'cert.issued':'Dikeluarkan: {date}', 'cert.download':'Muat Turun Sijil', 'cert.error':'Gagal memuatkan sijil.',
-    'cal.dow':'Isn,Sel,Rab,Kha,Jum,Sab,Ahd', 'cal.joinZoom':'Sertai Zoom', 'cal.class':'Kelas',
+    'cal.dow':'Isn,Sel,Rab,Kha,Jum,Sab,Ahd', 'cal.joinZoom':'Sertai Zoom', 'cal.class':'Kelas', 'cal.none':'Tiada kelas bulan ini.',
     'cal.teacher':'Pengajar: {name}', 'cal.students':'Pelajar: {list}',
     // teacher
     't.hdr.dashboard.label':'Papan Pemuka Pengajar',
@@ -7735,5 +7739,6 @@ VIEW_TITLES['practice']  = 'Quiz';
 <script src="/static/js/portfolio-review.js?v=1"></script>
 <script src="/static/js/portfolio.js?v=1"></script>
 <script src="/static/js/priority.js?v=1"></script>
+<script src="/static/js/mobile.js?v=1"></script>
 </body>
 </html>
