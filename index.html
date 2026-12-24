@@ -147,12 +147,13 @@ body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(
 .btn-wa i{font-size:15px}
 
 /* URGENCY BAR */
-.urg{background:linear-gradient(90deg,rgba(0,220,180,.12),rgba(245,200,66,.1),rgba(0,220,180,.12));border-bottom:1px solid var(--bs);padding:10px 24px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--w);letter-spacing:.04em}
-.urg span{color:var(--gold);font-weight:700}
-.urg a{color:var(--cyan);text-decoration:none;font-weight:700}
+.talkbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;margin-top:60px;padding:12px 24px;min-height:44px;background:#00dcb4;color:#080c10;font-size:14px;line-height:1.4;text-align:center;text-decoration:none;position:relative;z-index:1}
+.talkbar b{font-weight:800}.talkbar u{font-weight:700;text-underline-offset:3px}
+.talkbar:hover{background:#3de0ff}.talkbar:focus-visible{outline:3px solid #080c10;outline-offset:-5px}
+.talkbar.done{visibility:hidden;min-height:0;height:0;padding:0}
 
 /* HERO */
-#hero{min-height:100vh;display:flex;align-items:center;padding-top:96px;position:relative;overflow:hidden}
+#hero{min-height:calc(100vh - 104px);display:flex;align-items:center;padding-top:48px;position:relative;overflow:hidden}
 .hglow{position:absolute;width:700px;height:700px;background:radial-gradient(circle,rgba(0,220,180,.08) 0%,transparent 70%);top:-100px;right:-200px;pointer-events:none}
 .hglow2{position:absolute;width:400px;height:400px;background:radial-gradient(circle,rgba(245,200,66,.05) 0%,transparent 70%);bottom:0;left:-100px;pointer-events:none}
 .hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center;width:100%}
@@ -385,7 +386,7 @@ a.wcard{display:flex;flex-direction:column;text-decoration:none;color:inherit}
 .seg-note b{color:var(--w)}
 .seg-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 .seg-split{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;align-items:stretch}
-.panel{border:1px solid var(--b);background:var(--surf);padding:28px;display:flex;flex-direction:column}
+.panel{min-width:0;border:1px solid var(--b);background:var(--surf);padding:28px;display:flex;flex-direction:column}
 .panel.hl{border-color:var(--bs)}
 .panel h3{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-bottom:10px}
 .panel h3.sh{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--mu);margin:20px 0 10px}
@@ -496,7 +497,7 @@ footer{background:var(--footer-bg);border-top:1px solid var(--b);padding:56px 0 
   .nav-links,.nav-cta,.theme-toggle{display:none}
   .hamburger{display:grid}
   .sec{padding:60px 0}
-  #hero{min-height:auto;padding:112px 0 64px;align-items:flex-start}
+  #hero{min-height:auto;padding:52px 0 64px;align-items:flex-start}
   .hero-grid{grid-template-columns:1fr}
   .h1{font-size:clamp(36px,12vw,54px);letter-spacing:-.02em}
   .h-desc{font-size:12px;line-height:1.7;margin-bottom:24px}
@@ -541,14 +542,14 @@ footer{background:var(--footer-bg);border-top:1px solid var(--b);padding:56px 0 
   .wa-tip{display:none}
 }
 @media(max-width:480px){
-  .urg{padding:9px 14px;font-size:10px;line-height:1.5}
+  .talkbar{padding:10px 16px;font-size:13px}
   .nav-inner{height:56px}
   .logo img{max-width:170px;height:auto!important}
   .mob-nav a,.mob-theme-toggle{min-height:44px}
   .container{padding:0 16px}
-  #hero{padding-top:100px}
+  #hero{padding-top:40px}
   .h-eye,.lbl{font-size:10px;letter-spacing:.12em}
-  .h2{font-size:clamp(26px,9vw,34px);letter-spacing:-.02em}
+  .h2{font-size:clamp(22px,7.2vw,34px);letter-spacing:-.02em}
   .sub{font-size:12px;line-height:1.7}
   .lang-flags-row{grid-template-columns:1fr;gap:14px}
   .lflag-divider{display:none}
@@ -630,10 +631,29 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
 /></noscript>
 <!-- End Meta Pixel Code (noscript fallback) -->
 
-<!-- URGENCY BAR -->
-<div class="urg">
-  📍 <span>Johor Bahru</span> · 100% Online · English, 中文 &amp; Bahasa Melayu
-</div>
+<!-- NEXT FREE TALK BANNER (moves to the next talk by itself; dates come from /free-ai-talks/) -->
+<a class="talkbar" id="talkbar" href="/free-ai-talks/"><b>Free AI talk</b> <span id="talkbar-when">Sunday 17 January 2027 · Zoom</span> <span id="talkbar-title">Will AI Replace Your Job? How to Stay Competitive in the AI Era</span> <u>Book your place</u></a>
+<script>
+(function () {
+  var talks = [["2027-01-17","Will AI Replace Your Job? How to Stay Competitive in the AI Era","Zoom"],
+    ["2027-02-27","What Should My Child Learn in the AI Era?","Mount Austin"],
+    ["2027-03-27","Where Should Your Business Start with AI?","Zoom"],
+    ["2027-04-17","From AI User to AI Creator","Zoom"],
+    ["2027-05-08","Building a One-Person Business with AI","Zoom"],
+    ["2027-06-19","Your Child's Future Career in the AI Era","Mount Austin"],
+    ["2027-07-17","How to Automate Your Business Operations","Zoom"],
+    ["2027-08-21","From Student to Young AI Entrepreneur","Mount Austin"],
+    ["2027-09-25","AI Side Hustles: Turning Skills into Income","Zoom"],
+    ["2027-10-16","How to Build Your Own AI Employees","Zoom"],
+    ["2027-11-20","Raising an AI-Ready Child","Mount Austin"],
+    ["2027-12-11","Preparing for the Future of AI in 2028","Zoom"]];
+  var today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+  var next = talks.filter(function (t) { return t[0] >= today; })[0], bar = document.getElementById('talkbar');
+  if (!next) { bar.className += ' done'; return; }
+  document.getElementById('talkbar-when').textContent = new Date(next[0] + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + next[2];
+  document.getElementById('talkbar-title').textContent = next[1];
+})();
+</script>
 
 <!-- NAV -->
 <nav class="topnav" id="navbar">

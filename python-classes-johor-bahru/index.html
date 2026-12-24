@@ -598,7 +598,7 @@ a.wcard{display:flex;flex-direction:column;text-decoration:none;color:inherit}
 .seg-note b{color:var(--w)}
 .seg-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
 .seg-split{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;align-items:stretch}
-.panel{border:1px solid var(--b);background:var(--surf);padding:28px;display:flex;flex-direction:column}
+.panel{min-width:0;border:1px solid var(--b);background:var(--surf);padding:28px;display:flex;flex-direction:column}
 .panel.hl{border-color:var(--bs)}
 .panel h3{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-bottom:10px}
 .panel h3.sh{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--mu);margin:20px 0 10px}
@@ -735,7 +735,7 @@ footer{background:var(--footer-bg);border-top:1px solid var(--b);padding:56px 0 
   .container{padding:0 16px}
   #hero{padding-top:100px}
   .h-eye,.lbl{font-size:10px;letter-spacing:.12em}
-  .h2{font-size:clamp(26px,9vw,34px);letter-spacing:-.02em}
+  .h2{font-size:clamp(22px,7.2vw,34px);letter-spacing:-.02em}
   .sub{font-size:12px;line-height:1.7}
   .lang-flags-row{grid-template-columns:1fr;gap:14px}
   .lflag-divider{display:none}
@@ -802,12 +802,12 @@ footer{background:var(--footer-bg);border-top:1px solid var(--b);padding:56px 0 
 .kv a{color:var(--cyan);text-decoration:none}
 @media(max-width:1024px){
   .steps.s5{grid-template-columns:repeat(2,1fr)}
-  .ind{grid-template-columns:1fr 1fr}
+  .ind{grid-template-columns:1fr 1fr !important}
 }
 @media(max-width:768px){
   .cp-hero{padding:104px 0 48px}
   .cp-two,.prog-top,.days,.prog-foot,.cp-contact{grid-template-columns:1fr;gap:20px}
-  .steps,.steps.s5,.ind{grid-template-columns:1fr}
+  .steps,.steps.s5,.ind{grid-template-columns:1fr !important}
   .prog summary{flex-wrap:wrap;gap:6px 14px;padding:16px}
   .prog .ptitle{flex:1 1 100%;order:3}
   .prog .pdur{margin-left:auto}
@@ -909,6 +909,7 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
       <li><a href="/#kids">Kids &amp; Teens</a></li>
       <li><a href="/#one-to-one">1-to-1</a></li>
       <li><a href="/#trainer">Trainers</a></li>
+      <li><a href="/free-ai-talks/">Free Talks</a></li>
       <li><a href="https://wa.me/60196811628?text=Hi%20codencode!%20I'm%20interested%20%F0%9F%91%8B" target="_blank" rel="noopener">Contact</a></li>
     </ul>
     <div style="display:flex;align-items:center;gap:14px">
@@ -923,6 +924,7 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
     <a href="/#kids">Kids &amp; Teens</a>
     <a href="/#one-to-one">1-to-1</a>
     <a href="/#trainer">Trainers</a>
+    <a href="/free-ai-talks/">Free Talks</a>
     <a href="https://wa.me/60196811628?text=Hi%20codencode!%20I'd%20like%20a%20corporate%20AI%20training%20proposal%20%F0%9F%91%8B" target="_blank" rel="noopener">Request Proposal → WhatsApp</a>
     <button class="mob-theme-toggle" id="mob-theme-btn"><i class="fas fa-sun"></i> <span id="mob-theme-label">Light Mode</span></button>
   </div>
@@ -1101,6 +1103,7 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
         <ul>
           <li><a href="/corporate.html">Corporate AI Portfolio</a></li>
           <li><a href="/corporate.html#team">Training Team</a></li>
+          <li><a href="/free-ai-talks/">Free AI Talks 2027</a></li>
           <li><a href="/compare.html">Compare Academies</a></li>
           <li><a href="/#faq">FAQ</a></li>
           <li><a href="https://wa.me/60196811628?text=Hi%20codencode!%20I'm%20interested%20👋" target="_blank" rel="noopener">Free Trial</a></li>
