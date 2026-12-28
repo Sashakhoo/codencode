@@ -147,6 +147,17 @@ body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(
 .btn-wa i{font-size:15px}
 
 /* URGENCY BAR */
+.talkcard{position:fixed;left:20px;bottom:20px;z-index:150;width:232px;background:#080c10;border:1px solid #00dcb4;box-shadow:0 12px 36px rgba(0,0,0,.45);animation:talkcard-in .35s ease-out}
+.talkcard[hidden]{display:none}
+.talkcard a{display:block;color:#00dcb4;text-decoration:none;font-size:14px;font-weight:700;text-align:center}
+.talkcard img{display:block;width:100%;height:auto}
+.talkcard a span{display:flex;align-items:center;justify-content:center;min-height:44px}
+.talkcard a:hover span{text-decoration:underline}
+.talkcard button{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:#080c10;color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.talkcard :focus-visible{outline:3px solid #fff;outline-offset:-4px}
+@keyframes talkcard-in{from{opacity:0;transform:translateY(20px)}}
+@media(max-width:600px){.talkcard{left:12px;bottom:12px;width:172px}}
+@media(prefers-reduced-motion:reduce){.talkcard{animation:none}}
 .talkbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 16px;margin-top:60px;padding:12px 24px;min-height:44px;background:#00dcb4;color:#080c10;font-size:14px;line-height:1.4;text-align:center;text-decoration:none;position:relative;z-index:1}
 .talkbar b{font-weight:800}.talkbar u{font-weight:700;text-underline-offset:3px}
 .talkbar:hover{background:#3de0ff}.talkbar:focus-visible{outline:3px solid #080c10;outline-offset:-5px}
@@ -1499,5 +1510,29 @@ document.querySelectorAll('.faq-q').forEach(q=>{
 });
 </script>
 
+<!-- TALK POSTER CARD: shows once per visitor after scrolling, and stops when the talk ends. For a new talk, change the image, alt text, link, end time and storage key. -->
+<aside class="talkcard" id="talkcard" aria-label="Next free AI talk" hidden>
+  <a href="/free-ai-talks/#talk-2027-01-17"><img data-src="/marketing/talk-2027-01-17-poster.webp" width="560" height="700" alt="Will AI replace your job? Free Zoom talk, Sunday 17 January 2027, 10:30am to 11:15am"><span>Book your place</span></a>
+  <button type="button" aria-label="Close">&times;</button>
+</aside>
+<script>
+(function () {
+  var card = document.getElementById('talkcard'), key = 'talkcard-2027-01-17';
+  if (Date.now() > Date.parse('2027-01-17T11:15:00+08:00')) return;
+  try { if (localStorage.getItem(key)) return; } catch (e) { return; }
+  card.querySelector('button').addEventListener('click', function () { card.hidden = true; });
+  function onScroll() {
+    if (scrollY < innerHeight * 0.8) return;
+    removeEventListener('scroll', onScroll);
+    var img = card.querySelector('img');
+    img.onload = function () {
+      card.hidden = false;
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+    };
+    img.src = img.dataset.src;
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+})();
+</script>
 </body>
 </html>
