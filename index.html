@@ -206,24 +206,34 @@ html[data-theme="light"] .logo img{box-sizing:border-box;width:88px!important;pa
 .wcard3{padding:32px 28px;border-right:1px solid var(--b);position:relative;transition:background .2s;display:flex;flex-direction:column}
 .wcard3:last-child{border-right:none}
 .wcard3:hover{background:var(--cglow)}
-/* TESTIMONIAL ROLLING CAROUSEL (two rows, opposite directions) */
-.tmarquee{margin-top:48px;display:flex;flex-direction:column;gap:16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-.trow{overflow-x:auto;scrollbar-width:none}
-.trow::-webkit-scrollbar{display:none}
-.ttrack{display:flex;width:max-content}
-.tslide{position:relative;flex:0 0 210px;margin-right:16px;aspect-ratio:4/5;border-radius:12px;overflow:hidden;border:1px solid var(--b);background:var(--surf2)}
-.tslide img{width:100%;height:100%;object-fit:cover;display:block}
-.tslide-cap{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;background:linear-gradient(to top,rgba(0,0,0,.82),transparent);color:#fff;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s}
-.tslide-cap b{display:block;font-size:14px;font-weight:800;letter-spacing:-.01em}
-.tslide-cap small{display:block;margin-top:2px;font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:var(--cyan)}
-.tslide:hover .tslide-cap{opacity:1;transform:none}
-@media(hover:none){.tslide-cap{opacity:1;transform:none}}
-@media(max-width:768px){.tslide{flex-basis:160px}}
-.tmarquee.live .trow{overflow:hidden}
-.tmarquee.live .ttrack{animation:tscroll 70s linear infinite}
-.tmarquee.live .trow.rev .ttrack{animation-direction:reverse;animation-duration:85s}
-.tmarquee.live:hover .ttrack{animation-play-state:paused}
-@keyframes tscroll{to{transform:translateX(-50%)}}
+/* STUDENT CARD CAROUSEL (one card in front, blurred cards behind) */
+.tdeck{margin-top:32px;position:relative}
+.tstage{display:flex;gap:16px;overflow-x:auto;padding:16px clamp(16px,4vw,24px) 40px}
+.tslide{flex:0 0 min(300px,70vw);background:var(--surf2);border:1px solid var(--bs);border-radius:12px;overflow:hidden}
+.tslide img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+.tslide-cap{padding:16px 18px 18px}
+.tslide-cap b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.tslide-cap small{display:block;margin-top:4px;font-family:var(--mono);font-size:12px;color:var(--mu)}
+.tslide-cap q{display:block;margin-top:10px;font-size:14px;line-height:1.55}
+.tdeck.live .tstage{display:grid;justify-items:center;align-items:start;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tdeck.live .tslide{grid-area:1/1;width:min(300px,70vw);opacity:0;visibility:hidden;transform:scale(.6);transition:transform .5s cubic-bezier(.22,.8,.3,1),opacity .5s,filter .5s,visibility .5s}
+.tdeck.live .tslide[data-pos="0"]{z-index:3;opacity:1;visibility:visible;transform:none;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.tdeck.live .tslide:is([data-pos="1"],[data-pos="-1"]){z-index:2;opacity:.6;visibility:visible;filter:blur(2px);cursor:pointer}
+.tdeck.live .tslide:is([data-pos="2"],[data-pos="-2"]){z-index:1;opacity:.3;visibility:visible;filter:blur(4px);cursor:pointer}
+.tdeck.live .tslide[data-pos="1"]{transform:translateX(62%) scale(.84)}
+.tdeck.live .tslide[data-pos="-1"]{transform:translateX(-62%) scale(.84)}
+.tdeck.live .tslide[data-pos="2"]{transform:translateX(116%) scale(.68)}
+.tdeck.live .tslide[data-pos="-2"]{transform:translateX(-116%) scale(.68)}
+.tctl{display:flex;justify-content:center;align-items:center;gap:12px}
+.tctl>button{width:48px;height:48px;border:1px solid var(--bs);border-radius:50%;background:var(--surf2);color:var(--w);font-size:15px;cursor:pointer;transition:border-color .2s,color .2s}
+.tctl>button:hover{border-color:var(--cyan);color:var(--cyan)}
+.tdots{display:flex}
+.tdots button{width:24px;height:44px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.tdots button::before{content:'';width:8px;height:8px;border-radius:4px;background:var(--mu);opacity:.5;transition:width .3s,opacity .3s,background .3s}
+.tdots button[aria-current]::before{width:20px;background:var(--cyan);opacity:1}
+.tdeck button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.trev{text-align:center;margin-top:24px}
+@media(prefers-reduced-motion:reduce){.tdeck *{transition:none!important}}
 .wcard3::before{content:attr(data-n);position:absolute;top:14px;right:14px;font-family:var(--mono);font-size:11px;color:var(--mu2);letter-spacing:.1em}
 .wcard3 h3{font-size:15px;font-weight:700;margin-bottom:8px;letter-spacing:-.01em}
 .wcard3 p{font-family:var(--mono);font-size:12px;color:var(--mu);line-height:1.7}
@@ -1259,39 +1269,40 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
     <h2 class="h2">Real students.<br><span style="color:var(--cyan)">Real certificates.</span></h2>
     <p class="sub" style="max-width:640px">Our graduates with their codencode.my Certificates of Achievement, and moments from our classes.</p>
   </div>
-  <!-- Add a student = add one <figure class="tslide"> below. JS clones the set, builds the 2nd row and loops it. -->
-  <div class="tmarquee" id="tmarquee">
-    <div class="trow"><div class="ttrack">
+  <!-- Add a student = add one <figure class="tslide"> below; arrows and dots update themselves. For a quote, add <q>their exact words</q> after </small>. -->
+  <div class="tdeck" id="tdeck" role="group" aria-roledescription="carousel" aria-label="Our students">
+    <div class="tstage">
       <figure class="tslide">
-        <img src="/marketing/student-lim-ban-soon-400.jpg" srcset="/marketing/student-lim-ban-soon-400.jpg 400w, /marketing/student-lim-ban-soon.jpg 800w" sizes="210px" alt="Lim Ban Soon holding a codencode.my Python Fundamentals Certificate of Achievement" style="object-position:center 22%" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>Lim Ban Soon</b><small>Python Fundamentals</small></figcaption>
+      <img src="/marketing/student-lim-ban-soon-400.jpg" srcset="/marketing/student-lim-ban-soon-400.jpg 400w, /marketing/student-lim-ban-soon.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Lim Ban Soon holding a codencode.my Python Fundamentals Certificate of Achievement" style="object-position:center 22%" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>Lim Ban Soon</b><small>Python Fundamentals</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-vanessa-henry-400.jpg" srcset="/marketing/student-vanessa-henry-400.jpg 400w, /marketing/student-vanessa-henry.jpg 800w" sizes="210px" alt="Vanessa and Henry each holding a codencode.my Python and Machine Learning Certificate of Achievement" style="object-position:center 30%" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>Vanessa &amp; Henry</b><small>Python &amp; Machine Learning</small></figcaption>
+      <img src="/marketing/student-vanessa-henry-400.jpg" srcset="/marketing/student-vanessa-henry-400.jpg 400w, /marketing/student-vanessa-henry.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Vanessa and Henry each holding a codencode.my Python and Machine Learning Certificate of Achievement" style="object-position:center 30%" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>Vanessa &amp; Henry</b><small>Python &amp; Machine Learning</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-muhd-fathi-400.jpg" srcset="/marketing/student-muhd-fathi-400.jpg 400w, /marketing/student-muhd-fathi.jpg 800w" sizes="210px" alt="Muhd Fathi holding a codencode.my Vibe Coding Certificate of Achievement" style="object-position:center 25%" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>Muhd Fathi</b><small>Vibe Coding</small></figcaption>
+      <img src="/marketing/student-muhd-fathi-400.jpg" srcset="/marketing/student-muhd-fathi-400.jpg 400w, /marketing/student-muhd-fathi.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Muhd Fathi holding a codencode.my Vibe Coding Certificate of Achievement" style="object-position:center 25%" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>Muhd Fathi</b><small>Vibe Coding</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-lim-yoke-lian-400.jpg" srcset="/marketing/student-lim-yoke-lian-400.jpg 400w, /marketing/student-lim-yoke-lian.jpg 800w" sizes="210px" alt="Lim Yoke Lian holding a codencode.my Vibe Coding Certificate of Achievement beside her trainer" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>Lim Yoke Lian</b><small>Vibe Coding</small></figcaption>
+      <img src="/marketing/student-lim-yoke-lian-400.jpg" srcset="/marketing/student-lim-yoke-lian-400.jpg 400w, /marketing/student-lim-yoke-lian.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Lim Yoke Lian holding a codencode.my Vibe Coding Certificate of Achievement beside her trainer" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>Lim Yoke Lian</b><small>Vibe Coding</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-learning-together-400.jpg" srcset="/marketing/student-learning-together-400.jpg 400w, /marketing/student-learning-together.jpg 800w" sizes="210px" alt="Camelia Lee working with a fellow learner on laptops at CodenCode Academy" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>Camelia Lee</b><small>Learning at CodenCode</small></figcaption>
+      <img src="/marketing/student-learning-together-400.jpg" srcset="/marketing/student-learning-together-400.jpg 400w, /marketing/student-learning-together.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Camelia Lee working with a fellow learner on laptops at CodenCode Academy" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>Camelia Lee</b><small>Learning at CodenCode</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-community-400.jpg" srcset="/marketing/student-community-400.jpg 400w, /marketing/student-community.jpg 800w" sizes="210px" alt="The LVC Ecopack team smiling and making peace signs for the camera" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>LVC Ecopack</b><small>Corporate team</small></figcaption>
+      <img src="/marketing/student-community-400.jpg" srcset="/marketing/student-community-400.jpg 400w, /marketing/student-community.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="The LVC Ecopack team smiling and making peace signs for the camera" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>LVC Ecopack</b><small>Corporate team</small></figcaption>
       </figure>
       <figure class="tslide">
-        <img src="/marketing/student-at-the-academy-400.jpg" srcset="/marketing/student-at-the-academy-400.jpg 400w, /marketing/student-at-the-academy.jpg 800w" sizes="210px" alt="Learners and a CodenCode Academy trainer at the academy in Taman Mount Austin" loading="lazy" width="800" height="1000" draggable="false">
-        <figcaption class="tslide-cap"><b>At the academy</b><small>Taman Mount Austin</small></figcaption>
+      <img src="/marketing/student-at-the-academy-400.jpg" srcset="/marketing/student-at-the-academy-400.jpg 400w, /marketing/student-at-the-academy.jpg 800w" sizes="(max-width:428px) 70vw, 300px" alt="Learners and a CodenCode Academy trainer at the academy in Taman Mount Austin" loading="lazy" width="800" height="1000" draggable="false">
+      <figcaption class="tslide-cap"><b>At the academy</b><small>Taman Mount Austin</small></figcaption>
       </figure>
-    </div></div>
+    </div>
   </div>
+  <p class="trev"><a class="btn-g" href="https://share.google/zRqjHddN39P0KPhgs" target="_blank" rel="noopener">Read our Google reviews</a></p>
 </section>
 
 <section id="faq" class="sec">
@@ -1435,27 +1446,37 @@ src="https://www.facebook.com/tr?id=1615909506909427&ev=PageView&noscript=1"
   sl.addEventListener('mouseleave',()=>down=false);
   sl.addEventListener('mousemove',e=>{if(!down)return;e.preventDefault();const x=e.pageX-sl.offsetLeft;sl.scrollLeft=scrollL-(x-startX)*1.5});
 })();
-// Testimonial rolling carousel: row 2 = reversed copy, each row repeated to fill the screen then doubled for a seamless -50% loop
+// Student card carousel: arrows, dots, swipe, arrow keys, or tap a card behind
 (function(){
-  const box=document.getElementById('tmarquee');
-  if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const row1=box.querySelector('.trow');
-  const row2=row1.cloneNode(true);row2.classList.add('rev');
-  const t2=row2.querySelector('.ttrack');
-  Array.from(t2.children).reverse().forEach(n=>t2.appendChild(n));
-  box.appendChild(row2);
-  [row1,row2].forEach(row=>{
-    const track=row.querySelector('.ttrack');
-    const set=Array.from(track.children);
-    const setW=set.reduce((w,n)=>w+n.offsetWidth+16,0)||set.length*226;
-    const reps=Math.ceil(Math.max(screen.width,innerWidth)*1.1/setW);
-    const half=[];
-    for(let r=0;r<reps;r++)set.forEach(n=>half.push(r?n.cloneNode(true):n));
-    half.forEach(n=>{if(!n.parentNode)track.appendChild(n)});
-    half.forEach(n=>{const c=n.cloneNode(true);c.setAttribute('aria-hidden','true');track.appendChild(c)});
-    if(row===row2)row.querySelectorAll('.tslide').forEach(n=>n.setAttribute('aria-hidden','true'));
+  const deck=document.getElementById('tdeck');
+  if(!deck)return;
+  const stage=deck.querySelector('.tstage'),cards=[...stage.children],n=cards.length;
+  let cur=0,startX=null,dragged=false;
+  const make=(html,label,fn)=>{const b=document.createElement('button');b.type='button';b.innerHTML=html;b.setAttribute('aria-label',label);b.onclick=fn;return b};
+  const ctl=document.createElement('div');ctl.className='tctl';
+  const dots=document.createElement('div');dots.className='tdots';
+  cards.forEach((c,i)=>dots.append(make('','Show '+c.querySelector('b').textContent,()=>go(i))));
+  const say=document.createElement('p');say.className='sr-only';say.setAttribute('aria-live','polite');
+  ctl.append(make('<i class="fas fa-chevron-left"></i>','Previous student',()=>go(cur-1)),dots,make('<i class="fas fa-chevron-right"></i>','Next student',()=>go(cur+1)));
+  deck.append(ctl,say);
+  function place(){
+    cards.forEach((c,i)=>{
+      let d=(i-cur+n)%n;if(d>n/2)d-=n;
+      c.dataset.pos=d;c.setAttribute('aria-hidden',d?'true':'false');
+      if(d)dots.children[i].removeAttribute('aria-current');else dots.children[i].setAttribute('aria-current','true');
+    });
+  }
+  function go(i){cur=(i+n)%n;place();const c=cards[cur];say.textContent=c.querySelector('b').textContent+', '+c.querySelector('small').textContent}
+  cards.forEach((c,i)=>c.addEventListener('click',()=>{if(!dragged&&i!==cur)go(i)}));
+  stage.addEventListener('pointerdown',e=>{startX=e.clientX;dragged=false});
+  addEventListener('pointerup',e=>{
+    if(startX===null)return;
+    const dx=e.clientX-startX;startX=null;
+    if(Math.abs(dx)>40){dragged=true;go(cur+(dx<0?1:-1))}
   });
-  box.classList.add('live');
+  addEventListener('pointercancel',()=>{startX=null});
+  deck.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
+  deck.classList.add('live');place();
 })();
 const mobBtn=document.getElementById('mob-btn');
 const mobMenu=document.getElementById('mob-menu');
